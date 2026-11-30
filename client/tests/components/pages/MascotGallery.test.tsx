@@ -26,9 +26,9 @@ describe("项目形象馆", () => {
     const chibi = container.querySelector<HTMLButtonElement>('[aria-label="查看Q 版形象"]')!;
     await act(async () => chibi.click());
     expect(chibi.getAttribute("aria-pressed")).toBe("true");
-    expect(container.querySelector(".mascot-main-art")?.getAttribute("src")).toBe("/mascot/aidraw-girl-chibi-v1.png");
-    expect(container.querySelector(".mascot-download-button")?.getAttribute("href")).toBe("/mascot/aidraw-girl-chibi-v1.png");
-    expect(container.querySelector(".mascot-icon-samples img")?.getAttribute("src")).toBe("/mascot/aidraw-girl-chibi-v1.png");
+    expect(container.querySelector(".mascot-main-art")?.getAttribute("src")).toBe("/mascot/aidraw-girl-chibi-v2.png");
+    expect(container.querySelector(".mascot-download-button")?.getAttribute("href")).toBe("/mascot/aidraw-girl-chibi-v2.png");
+    expect(container.querySelector(".mascot-icon-samples img")?.getAttribute("src")).toBe("/mascot/aidraw-girl-chibi-v2.png");
   });
 
   it("默认展示原创 Live2D，切换画风时移除运行时", async () => {
@@ -37,7 +37,7 @@ describe("项目形象馆", () => {
     expect(container.querySelector(".mascot-main-art")).toBeNull();
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="查看坨坨脸形象"]')!.click());
     expect(container.querySelector('[aria-label="原创少女 Live2D 展示"]')).toBeNull();
-    expect(container.querySelector(".mascot-main-art")?.getAttribute("src")).toBe("/mascot/aidraw-girl-face-v1.png");
+    expect(container.querySelector(".mascot-main-art")?.getAttribute("src")).toBe("/mascot/aidraw-girl-face-v2.png");
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="查看Live2D形象"]')!.click());
     expect(container.querySelector('[aria-label="原创少女 Live2D 展示"]')).not.toBeNull();
   });

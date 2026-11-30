@@ -52,11 +52,11 @@ def transform(pixels, values, gaze_center=None):
     """按参数生成绝对顶点，保守限制动作幅度，保持原画五官比例。"""
     p = pixels.astype(np.float64).copy()
     x, y = pixels.T
-    head = 1 - smoothstep((y - 610) / 210)
+    head = 1 - smoothstep((y - 615) / 155)
     fx = values.get("ParamAngleX", 0) / 30
     fy = values.get("ParamAngleY", 0) / 30
     angle = np.deg2rad(values.get("ParamAngleZ", 0) * 0.11)
-    pivot = np.array([700, 690])
+    pivot = np.array([608, 675])
     rotation = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
     rotated = (p - pivot) @ rotation.T + pivot
     p += (rotated - p) * head[:, None]
@@ -65,16 +65,18 @@ def transform(pixels, values, gaze_center=None):
     breathing = values.get("ParamBreath", 0)
     height = np.clip((SIZE - y) / 700, 0, 1)
     p[:, 1] -= breathing * 3.5 * height
-    p[:, 0] += (x - 650) * breathing * 0.002 * (1 - head)
-    # 发梢仅在脸两侧小幅摆动，眼睛与下巴不随之扭曲。
-    hair = np.maximum(np.exp(-((x - 400) / 105) ** 2), np.exp(-((x - 925) / 78) ** 2))
-    hair *= np.exp(-((y - 520) / 165) ** 2)
-    p[:, 0] += values.get("ParamHairSway", 0) * 4 * hair
+    p[:, 0] += (x - 608) * breathing * 0.002 * (1 - head)
+    # 发梢、侧马尾与呆毛轻摆，严格避开双眼与下巴区域，不造成五官扭曲。
+    hair_left = np.exp(-((x - 405) / 55) ** 2 - ((y - 590) / 105) ** 2)
+    hair_ponytail = np.exp(-((x - 935) / 125) ** 2 - ((y - 540) / 205) ** 2)
+    hair_ahoge = 0.75 * np.exp(-((x - 545) / 65) ** 2 - ((y - 115) / 70) ** 2)
+    hair = np.maximum.reduce((hair_left, hair_ponytail, hair_ahoge))
+    p[:, 0] += values.get("ParamHairSway", 0) * 5.0 * hair
     if gaze_center is not None:
         cx, cy = gaze_center
-        influence = np.exp(-((x - cx) / 25) ** 4 - ((y - cy) / 24) ** 4)
-        p[:, 0] += values.get("ParamEyeBallX", 0) * 2.2 * influence
-        p[:, 1] -= values.get("ParamEyeBallY", 0) * 1.8 * influence
+        influence = np.exp(-((x - cx) / 26) ** 4 - ((y - cy) / 24) ** 4)
+        p[:, 0] += values.get("ParamEyeBallX", 0) * 2.4 * influence
+        p[:, 1] -= values.get("ParamEyeBallY", 0) * 1.9 * influence
     p = (p - SIZE / 2) / PPU
     p[:, 1] *= -1
     return p.astype(np.float32)
@@ -86,8 +88,8 @@ def write_json(path, value):
 
 def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    original = Image.open(ROOT / "client/public/mascot/aidraw-girl-2d-v1.png").convert("RGBA")
-    closed = Image.open(ROOT / "docs/assets/aidraw-girl-eyes-closed-v1.png").convert("RGBA")
+    original = Image.open(ROOT / "client/public/mascot/aidraw-girl-2d-v2.png").convert("RGBA")
+    closed = Image.open(ROOT / "docs/assets/aidraw-girl-eyes-closed-v2.png").convert("RGBA")
     if original.size != (SIZE, SIZE) or closed.size != original.size:
         raise ValueError("补图必须与原画画布大小一致，避免眼睛错位")
     atlas = Image.new("RGBA", (ATLAS, ATLAS))
@@ -132,8 +134,8 @@ def main():
     common = ["ParamAngleX", "ParamAngleY", "ParamAngleZ", "ParamBreath"]
     add("Illustration", (0, 0, SIZE, SIZE), 32, (0, 0), common + ["ParamHairSway"])
     eyes = [
-        ("L", (538, 388, 687, 507), (610, 448)),
-        ("R", (715, 329, 848, 449), (771, 402)),
+        ("L", (440, 422, 592, 542), (524, 486)),
+        ("R", (598, 410, 756, 530), (672, 472)),
     ]
     for side, bounds, center in eyes:
         x0, y0, x1, y1 = bounds

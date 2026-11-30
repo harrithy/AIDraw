@@ -6,9 +6,9 @@ export const MASCOT_VARIANTS = [
     label: "少女 · 2D",
     english: "THE ORIGINAL",
     title: "把灵感，轻轻画出来。",
-    description: "清亮的绿瞳、轻盈的侧辫和一支数位笔。她是陪你探索无限画布的绘画少女。",
-    detail: "精致的 2D 插画，适合品牌展示、项目介绍与个人头像。",
-    source: "/mascot/aidraw-girl-2d-v1.png",
+    description: "清澈的翠绿眼瞳、薄荷挑染高侧马尾与画笔发簪，身着奶油画室小披肩与鼠尾草绿百褶裙，手执微光数位笔陪你探索无限画布。",
+    detail: "全新重绘的精致 2D 立绘，适合品牌展示、项目介绍与个人头像。",
+    source: "/mascot/aidraw-girl-2d-v2.png",
     accent: "sage"
   },
   {
@@ -17,9 +17,9 @@ export const MASCOT_VARIANTS = [
     label: "Q 版",
     english: "LITTLE COMPANION",
     title: "小小一只，装着大大的灵感。",
-    description: "把少女的神情收进轻巧的 Q 版比例，画师帽、侧辫和画笔依然一眼可认。",
-    detail: "轻巧的角色形象，适合项目头像、小尺寸展示与可爱贴纸。",
-    source: "/mascot/aidraw-girl-chibi-v1.png",
+    description: "把新版画师少女收进灵巧的 Q 版全身比例，贝雷帽叠层徽记、侧马尾、彩笔腰袋与数位笔依然一眼可认。",
+    detail: "轻巧灵动的 Q 版形象，适合项目头像、小尺寸展示与可爱贴纸。",
+    source: "/mascot/aidraw-girl-chibi-v2.png",
     accent: "cream"
   },
   {
@@ -28,9 +28,9 @@ export const MASCOT_VARIANTS = [
     label: "坨坨脸",
     english: "A LITTLE EXPRESSION",
     title: "今天，也有一点小得意。",
-    description: "软软的脸颊和俏皮的表情，把绘画少女变成一枚有辨识度的小头像。",
-    detail: "轮廓集中、表情清晰，适合图标、聊天头像与表情贴纸。",
-    source: "/mascot/aidraw-girl-face-v1.png",
+    description: "软糯的糯米团子脸颊配上小得意斜眼笑，一手戳脸、一侧点着微光数位笔，一眼就能认出这位绘画少女。",
+    detail: "轮廓集中、表情鲜明，适合应用图标、聊天头像与表情贴纸。",
+    source: "/mascot/aidraw-girl-face-v2.png",
     accent: "peach"
   },
   {
@@ -39,9 +39,9 @@ export const MASCOT_VARIANTS = [
     label: "Live2D",
     english: "DRAWN TO LIFE",
     title: "让画里的她，轻轻回应你。",
-    description: "保留原创绘画少女的笔触与神情，用 Live2D 呈现细腻的呼吸、眨眼和目光互动。",
-    detail: "Live2D 沿用同一位原创少女，下方展示她的透明立绘图标。",
-    source: "/mascot/aidraw-girl-2d-v1.png",
+    description: "完整沿用新版 2D 原画的笔触与神情，用 Live2D 呈现自然的呼吸、笑眼眨眼、侧马尾轻摆与目光跟随。",
+    detail: "Live2D 同步基于新版立绘重新绑定，下方展示她的透明立绘图标。",
+    source: "/mascot/aidraw-girl-2d-v2.png",
     accent: "mist"
   }
 ] as const;

@@ -44,7 +44,7 @@ export function MascotLive2DStudio() {
       <div className="mascot-live2d-canvas" ref={hostRef} />
       {status !== "ready" && (
         <div className="mascot-live2d-fallback">
-          <img src="/mascot/aidraw-girl-2d-v1.png" alt="AIDraw 原创绘画少女立绘" />
+          <img src="/mascot/aidraw-girl-2d-v2.png" alt="AIDraw 原创绘画少女立绘" />
           <div role="status">{status === "loading" ? "正在唤醒画里的她…" : <>Live2D 暂时无法加载<button type="button" onClick={() => setAttempt((value) => value + 1)}>重新加载</button></>}</div>
         </div>
       )}

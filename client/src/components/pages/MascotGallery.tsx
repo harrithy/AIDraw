@@ -68,7 +68,7 @@ export function MascotGallery() {
           <div className="mascot-selected-description" aria-live="polite">
             <div><span className="mascot-eyebrow">{selected.english}</span><h3>{selected.title}</h3><p>{selected.description}</p></div>
             <div className="mascot-download-actions">
-              <a className="mascot-download-button" href={selected.source} download={`AIDraw-${selected.id}-v1.png`}><Download size={16} />下载透明 PNG</a>
+              <a className="mascot-download-button" href={selected.source} download={`AIDraw-${selected.id}-v2.png`}><Download size={16} />下载透明 PNG</a>
             </div>
           </div>
         </section>

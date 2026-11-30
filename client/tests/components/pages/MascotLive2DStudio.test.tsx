@@ -24,7 +24,7 @@ describe("Live2D 加载与回收", () => {
     const loaded = controller();
     vi.mocked(createMascotLive2D).mockRejectedValueOnce(new Error("资源不可用")).mockResolvedValueOnce(loaded);
     await act(async () => root.render(<MascotLive2DStudio />));
-    expect(container.querySelector("img")?.getAttribute("src")).toBe("/mascot/aidraw-girl-2d-v1.png");
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("/mascot/aidraw-girl-2d-v2.png");
     expect(container.textContent).toContain("暂时无法加载");
     await act(async () => container.querySelector<HTMLButtonElement>(".mascot-live2d-fallback button")!.click());
     expect(container.querySelector(".mascot-live2d-fallback")).toBeNull();
