@@ -1,5 +1,16 @@
 import { memo, useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactEventHandler } from "react";
-import { constrainImageViewer, FIT_IMAGE_VIEW, isPointInsideViewerImage, zoomImageViewerAt, type ImageViewerTransform, type ViewerPoint, type ViewerSize } from "../../lib/imageViewer";
+import {
+  constrainImageViewer,
+  FIT_IMAGE_VIEW,
+  getViewerScaleBounds,
+  isPointInsideViewerImage,
+  zoomImageViewerAt,
+  type ImageViewerTransform,
+  type ViewerMetrics,
+  type ViewerPoint,
+  type ViewerScaleBounds,
+  type ViewerSize
+} from "../../lib/imageViewer";
 import { RetryingImage } from "../ui/RetryingImage";
 import type { PreviewMedia } from "./MediaPreview";
 
@@ -20,26 +31,39 @@ type Props = {
   media: PreviewMedia;
   hidden?: boolean;
   view: ImageViewerTransform;
+  scaleBounds?: ViewerScaleBounds;
   onViewChange: (view: ImageViewerTransform) => void;
+  onMetricsChange?: (metrics: ViewerMetrics) => void;
   onBackgroundClick?: () => void;
 };
 
+const EMPTY_SIZE: ViewerSize = { width: 0, height: 0 };
 const KEYBOARD_PAN: Record<string, readonly [number, number]> = { ArrowLeft: [40, 0], ArrowRight: [-40, 0], ArrowUp: [0, 40], ArrowDown: [0, -40] };
 
 /** 独立图片变换层，滚轮、拖拽和双指操作不会影响工具栏或底层画布。 */
-export const MediaPreviewViewport = memo(function MediaPreviewViewport({ media, hidden = false, view, onViewChange, onBackgroundClick }: Props) {
+export const MediaPreviewViewport = memo(function MediaPreviewViewport({
+  media,
+  hidden = false,
+  view,
+  scaleBounds,
+  onViewChange,
+  onMetricsChange,
+  onBackgroundClick
+}: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState<ViewerSize>({ width: 0, height: 0 });
-  const [naturalSize, setNaturalSize] = useState<ViewerSize>({ width: 0, height: 0 });
+  const [size, setSize] = useState<ViewerSize>(EMPTY_SIZE);
+  const [naturalState, setNaturalState] = useState<{ url: string; size: ViewerSize }>({ url: media.url, size: EMPTY_SIZE });
+  const naturalSize = naturalState.url === media.url ? naturalState.size : EMPTY_SIZE;
   const [dragging, setDragging] = useState(false);
   const pointers = useRef(new Map<number, ViewerPoint>());
   const gesture = useRef({ start: { x: 0, y: 0 }, moved: false, startedOnImage: false });
   const enabled = media.kind !== "video" && !hidden;
-  const effectiveView = enabled ? constrainImageViewer(view, size, naturalSize) : FIT_IMAGE_VIEW;
+  const resolvedBounds = scaleBounds ?? getViewerScaleBounds(size, naturalSize);
+  const effectiveView = enabled ? constrainImageViewer(view, size, naturalSize, resolvedBounds) : FIT_IMAGE_VIEW;
   const viewRef = useRef(effectiveView);
-  const metricsRef = useRef({ size, naturalSize });
+  const metricsRef = useRef({ size, naturalSize, bounds: resolvedBounds });
   viewRef.current = effectiveView;
-  metricsRef.current = { size, naturalSize };
+  metricsRef.current = { size, naturalSize, bounds: resolvedBounds };
 
   const isOnImage = (clientX: number, clientY: number) => {
     const rect = viewportRef.current?.getBoundingClientRect();
@@ -48,8 +72,18 @@ export const MediaPreviewViewport = memo(function MediaPreviewViewport({ media, 
   };
 
   const onImageLoad = useCallback<ReactEventHandler<HTMLImageElement>>((event) => {
-    setNaturalSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight });
-  }, []);
+    const { naturalWidth, naturalHeight } = event.currentTarget;
+    setNaturalState((previous) =>
+      previous.url === media.url && previous.size.width === naturalWidth && previous.size.height === naturalHeight
+        ? previous
+        : { url: media.url, size: { width: naturalWidth, height: naturalHeight } }
+    );
+  }, [media.url]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    onMetricsChange?.({ viewport: size, image: naturalSize });
+  }, [enabled, onMetricsChange, size, naturalSize]);
 
   useEffect(() => {
     const element = viewportRef.current;
@@ -66,7 +100,7 @@ export const MediaPreviewViewport = memo(function MediaPreviewViewport({ media, 
 
   const applyView = useCallback((next: ImageViewerTransform) => {
     const metrics = metricsRef.current;
-    const constrained = constrainImageViewer(next, metrics.size, metrics.naturalSize);
+    const constrained = constrainImageViewer(next, metrics.size, metrics.naturalSize, metrics.bounds);
     viewRef.current = constrained;
     onViewChange(constrained);
   }, [onViewChange]);
@@ -85,7 +119,7 @@ export const MediaPreviewViewport = memo(function MediaPreviewViewport({ media, 
       applyView(zoomImageViewerAt(viewRef.current, viewRef.current.scale * Math.exp(-delta * 0.002), {
         x: event.clientX - rect.left - rect.width / 2,
         y: event.clientY - rect.top - rect.height / 2
-      }));
+      }, metricsRef.current.bounds));
     };
     element.addEventListener("wheel", wheel, { passive: false });
     return () => element.removeEventListener("wheel", wheel);
@@ -133,7 +167,7 @@ export const MediaPreviewViewport = memo(function MediaPreviewViewport({ media, 
       if (oldDistance < 1) return;
       const zoomed = zoomImageViewerAt(viewRef.current, viewRef.current.scale * distance(next) / oldDistance, {
         x: before.x - rect.left - rect.width / 2, y: before.y - rect.top - rect.height / 2
-      });
+      }, metricsRef.current.bounds);
       applyView({ ...zoomed, x: zoomed.x + after.x - before.x, y: zoomed.y + after.y - before.y });
     } else {
       applyView({ ...viewRef.current, x: viewRef.current.x + event.clientX - previousPoint.x, y: viewRef.current.y + event.clientY - previousPoint.y });
@@ -163,10 +197,10 @@ export const MediaPreviewViewport = memo(function MediaPreviewViewport({ media, 
         if (!enabled) return;
         event.preventDefault();
         event.stopPropagation();
-        if (viewRef.current.scale > 1) applyView(FIT_IMAGE_VIEW);
+        if (Math.abs(viewRef.current.scale - 1) > 0.01) applyView(FIT_IMAGE_VIEW);
         else {
           const rect = event.currentTarget.getBoundingClientRect();
-          applyView(zoomImageViewerAt(viewRef.current, 2, { x: event.clientX - rect.left - rect.width / 2, y: event.clientY - rect.top - rect.height / 2 }));
+          applyView(zoomImageViewerAt(viewRef.current, 2, { x: event.clientX - rect.left - rect.width / 2, y: event.clientY - rect.top - rect.height / 2 }, metricsRef.current.bounds));
         }
       }}
       onKeyDown={(event) => {

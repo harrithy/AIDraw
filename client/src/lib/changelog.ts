@@ -27,10 +27,31 @@ export const READ_RELEASES_STORAGE_KEY = "aidraw-read-releases-list";
  */
 export const INITIAL_RELEASES: ReleaseNote[] = [
   {
+    version: "v2.0.3",
+    title: "图片预览新增 1:1 原尺寸查看",
+    date: "2026-11-30",
+    badge: "✨ 最新版本",
+    summary:
+      "全屏图片预览工具栏新增「1:1」原尺寸切换按钮与快捷键 1，支持按原始分辨率直接查看图片细节，并适配 4K 高清大图与小尺寸图片。",
+    items: [
+      {
+        category: "feature",
+        title: "一键切换 1:1 原尺寸预览",
+        description: "图片预览顶部缩放栏新增「1:1」按钮，点击或按快捷键 1 可在原图 1:1 像素尺寸与适应窗口之间快速切换，悬停提示会显示当前图片的原始分辨率。",
+        tag: "图片预览"
+      },
+      {
+        category: "improvement",
+        title: "支持 4K 大图原尺寸范围与清晰渲染",
+        description: "自动按图片原始分辨率扩展缩放上下限，避免 4K 大图被默认 800% 上限截断或小图无法缩回原尺寸；同时仅在拖拽期间启用变换合成层，让静止放大到 1:1 时画面更清晰。",
+        tag: "缩放体验"
+      }
+    ]
+  },
+  {
     version: "v2.0.2",
     title: "多子任务结果保存与续查修复",
     date: "2026-11-25",
-    badge: "✨ 最新版本",
     summary:
       "一次生成包含多个子任务时，每个已完成的结果都会立即保存。其他子任务查询中断后，仍可查看已生成的内容。",
     items: [

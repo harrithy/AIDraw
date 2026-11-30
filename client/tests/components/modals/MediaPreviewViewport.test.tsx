@@ -119,4 +119,28 @@ describe("图片查看区域手势", () => {
     surface.dispatchEvent(wheel);
     expect(wheel.defaultPrevented).toBe(false);
   });
+
+  it("加载图片后向父级上报视口与原始分辨率，并在双击小图 1:1 缩小状态时还原适应窗口", () => {
+    const onMetricsChange = vi.fn();
+    function MetricsHarness() {
+      const [view, setView] = useState({ scale: 0.5, x: 0, y: 0 });
+      return (
+        <MediaPreviewViewport
+          media={{ url: "/small.png", alt: "小图" }}
+          view={view}
+          onViewChange={setView}
+          onMetricsChange={onMetricsChange}
+        />
+      );
+    }
+    act(() => root.render(<MetricsHarness />));
+    load(200, 150);
+    expect(onMetricsChange).toHaveBeenLastCalledWith({
+      viewport: { width: 400, height: 300 },
+      image: { width: 200, height: 150 }
+    });
+    expect(Number(viewport().dataset.scale)).toBeCloseTo(0.5);
+    act(() => viewport().dispatchEvent(new MouseEvent("dblclick", { clientX: 200, clientY: 150, bubbles: true })));
+    expect(Number(viewport().dataset.scale)).toBe(1);
+  });
 });

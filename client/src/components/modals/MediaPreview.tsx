@@ -2,10 +2,21 @@ import { Download, ImagePlus, Loader2, Maximize, X, ZoomIn, ZoomOut } from "luci
 import { DropdownMenu } from "radix-ui";
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { downloadImage } from "../../lib/download";
-import { FIT_IMAGE_VIEW, MAX_VIEWER_SCALE, MIN_VIEWER_SCALE, zoomImageViewerAt, type ImageViewerTransform } from "../../lib/imageViewer";
+import {
+  constrainImageViewer,
+  FIT_IMAGE_VIEW,
+  getActualImageScale,
+  getViewerScaleBounds,
+  isActualImageScale,
+  zoomImageViewerAt,
+  type ImageViewerTransform,
+  type ViewerMetrics
+} from "../../lib/imageViewer";
 import { AnimatedModal } from "../ui/AnimatedModal";
 import { Message } from "../ui/message";
 import { MediaPreviewViewport, PreviewMediaView } from "./MediaPreviewViewport";
+
+const EMPTY_VIEWER_METRICS: ViewerMetrics = { viewport: { width: 0, height: 0 }, image: { width: 0, height: 0 } };
 
 /** 预览只依赖媒体信息，不耦合任务、上传记录或创作草稿。 */
 export type PreviewMedia = {
@@ -78,7 +89,56 @@ export function MediaPreview({
   viewRef.current = view;
   const updateView = useCallback((value: ImageViewerTransform) => setViewState({ key: viewKey, value }), [viewKey]);
   const isOpen = Boolean(current);
-  const hasImages = Boolean((current && current.kind !== "video") || (previous[selectedIndex] && previous[selectedIndex].kind !== "video"));
+  const currentImage = current && current.kind !== "video" ? current : null;
+  const selectedPrevious = previous[selectedIndex];
+  const selectedPreviousImage = selectedPrevious && selectedPrevious.kind !== "video" ? selectedPrevious : null;
+  const currentIsImage = Boolean(currentImage);
+  const hasImages = Boolean(currentImage || selectedPreviousImage);
+  const primaryImageUrl = currentImage?.url ?? selectedPreviousImage?.url ?? "";
+  const metricsKey = JSON.stringify([groupKey, hasComparison, primaryImageUrl]);
+  const [metricsState, setMetricsState] = useState<{ key: string; value: ViewerMetrics }>({ key: metricsKey, value: EMPTY_VIEWER_METRICS });
+  if (metricsState.key !== metricsKey) setMetricsState({ key: metricsKey, value: EMPTY_VIEWER_METRICS });
+  const metrics = metricsState.key === metricsKey ? metricsState.value : EMPTY_VIEWER_METRICS;
+  const updateMetrics = useCallback((value: ViewerMetrics) => {
+    setMetricsState((previousState) =>
+      previousState.key === metricsKey &&
+      previousState.value.viewport.width === value.viewport.width &&
+      previousState.value.viewport.height === value.viewport.height &&
+      previousState.value.image.width === value.image.width &&
+      previousState.value.image.height === value.image.height
+        ? previousState
+        : { key: metricsKey, value }
+    );
+  }, [metricsKey]);
+  const actualScale = getActualImageScale(metrics.viewport, metrics.image);
+  const scaleBounds = getViewerScaleBounds(metrics.viewport, metrics.image);
+  const isActualSize = isActualImageScale(view.scale, actualScale);
+  const canToggleActualSize = actualScale !== null;
+  const zoomContextRef = useRef({ metrics, actualScale, scaleBounds, isActualSize });
+  zoomContextRef.current = { metrics, actualScale, scaleBounds, isActualSize };
+
+  const zoomBy = useCallback((factor: number) => {
+    const { metrics: currentMetrics, scaleBounds: bounds } = zoomContextRef.current;
+    const zoomed = zoomImageViewerAt(viewRef.current, viewRef.current.scale * factor, { x: 0, y: 0 }, bounds);
+    updateView(constrainImageViewer(zoomed, currentMetrics.viewport, currentMetrics.image, bounds));
+  }, [updateView]);
+
+  const toggleActualSize = useCallback(() => {
+    const { metrics: currentMetrics, actualScale: targetScale, scaleBounds: bounds, isActualSize: active } = zoomContextRef.current;
+    if (targetScale === null) return;
+    if (active) {
+      updateView(FIT_IMAGE_VIEW);
+      return;
+    }
+    const zoomed = zoomImageViewerAt(viewRef.current, targetScale, { x: 0, y: 0 }, bounds);
+    updateView(constrainImageViewer(zoomed, currentMetrics.viewport, currentMetrics.image, bounds));
+  }, [updateView]);
+
+  const actualSizeTitle = canToggleActualSize
+    ? isActualSize
+      ? `退出 1:1 原尺寸，恢复适应窗口（${metrics.image.width}×${metrics.image.height}，快捷键 1）`
+      : `1:1 原尺寸（${metrics.image.width}×${metrics.image.height}，快捷键 1）`
+    : "1:1 原尺寸（图片加载完成后可用，快捷键 1）";
 
   const closeOnBackground = (event: MouseEvent<HTMLElement>) => {
     const target = event.target instanceof Element ? event.target : null;
@@ -102,15 +162,15 @@ export function MediaPreview({
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || target?.isContentEditable ||
           target?.matches("input, textarea, select") || target?.closest('[role="menu"], video')) return;
       if (event.key === "0") { event.preventDefault(); updateView(FIT_IMAGE_VIEW); }
+      else if (event.key === "1") { event.preventDefault(); toggleActualSize(); }
       else if (["+", "=", "-", "_"].includes(event.key)) {
         event.preventDefault();
-        const factor = event.key === "+" || event.key === "=" ? 1.2 : 1 / 1.2;
-        updateView(zoomImageViewerAt(viewRef.current, viewRef.current.scale * factor, { x: 0, y: 0 }));
+        zoomBy(event.key === "+" || event.key === "=" ? 1.2 : 1 / 1.2);
       }
     };
     document.addEventListener("keydown", keyDown);
     return () => document.removeEventListener("keydown", keyDown);
-  }, [isOpen, hasImages, updateView]);
+  }, [isOpen, hasImages, updateView, toggleActualSize, zoomBy]);
 
   const handleDownload = async (index = media.length - 1) => {
     const target = media[index];
@@ -143,11 +203,14 @@ export function MediaPreview({
         <div className="media-viewer-tools">
           {hasImages ? (
             <div className="media-viewer-zoom-tools" role="group" aria-label="图片缩放">
-              <button type="button" className="image-preview-action" aria-label="缩小图片" title="缩小（-）" disabled={view.scale <= MIN_VIEWER_SCALE}
-                onClick={() => updateView(zoomImageViewerAt(view, view.scale / 1.2, { x: 0, y: 0 }))}><ZoomOut size={18} /></button>
+              <button type="button" className="image-preview-action" aria-label="缩小图片" title="缩小（-）" disabled={view.scale <= scaleBounds.min}
+                onClick={() => zoomBy(1 / 1.2)}><ZoomOut size={18} /></button>
               <output className="media-viewer-zoom-value" aria-label="缩放比例" title="相对于适应窗口的缩放比例">{Math.round(view.scale * 100)}%</output>
-              <button type="button" className="image-preview-action" aria-label="放大图片" title="放大（+）" disabled={view.scale >= MAX_VIEWER_SCALE}
-                onClick={() => updateView(zoomImageViewerAt(view, view.scale * 1.2, { x: 0, y: 0 }))}><ZoomIn size={18} /></button>
+              <button type="button" className="image-preview-action" aria-label="放大图片" title="放大（+）" disabled={view.scale >= scaleBounds.max}
+                onClick={() => zoomBy(1.2)}><ZoomIn size={18} /></button>
+              <button type="button" className={`image-preview-action media-viewer-actual-size${isActualSize ? " is-active" : ""}`}
+                aria-label="1:1 原尺寸" aria-pressed={isActualSize} aria-disabled={!canToggleActualSize} title={actualSizeTitle}
+                onClick={toggleActualSize}>1:1</button>
               <button type="button" className="image-preview-action" aria-label="适应窗口" title="适应窗口并重置位置（0）" onClick={() => updateView(FIT_IMAGE_VIEW)}><Maximize size={18} /></button>
             </div>
           ) : null}
@@ -214,14 +277,30 @@ export function MediaPreview({
               <div className="image-comparison-stage">
                 {previous.map((item, index) => (
                   <div key={`${index}-${item.url}`} className={`image-comparison-layer${index === selectedIndex ? " is-selected" : ""}`} aria-hidden={index !== selectedIndex}>
-                    <MediaPreviewViewport media={item} hidden={index !== selectedIndex} view={index === selectedIndex ? view : FIT_IMAGE_VIEW} onViewChange={updateView} onBackgroundClick={onClose} />
+                    <MediaPreviewViewport
+                      media={item}
+                      hidden={index !== selectedIndex}
+                      view={index === selectedIndex ? view : FIT_IMAGE_VIEW}
+                      scaleBounds={scaleBounds}
+                      onViewChange={updateView}
+                      onMetricsChange={!currentIsImage && index === selectedIndex ? updateMetrics : undefined}
+                      onBackgroundClick={onClose}
+                    />
                   </div>
                 ))}
               </div>
             </figure>
             <figure className="image-comparison-pane is-current">
               <figcaption><span>当前版本</span><strong>V{media.length}</strong></figcaption>
-              <MediaPreviewViewport key={current.url} media={current} view={view} onViewChange={updateView} onBackgroundClick={onClose} />
+              <MediaPreviewViewport
+                key={current.url}
+                media={current}
+                view={view}
+                scaleBounds={scaleBounds}
+                onViewChange={updateView}
+                onMetricsChange={currentIsImage ? updateMetrics : undefined}
+                onBackgroundClick={onClose}
+              />
             </figure>
           </div>
           {previous.length > 1 ? (
@@ -241,7 +320,15 @@ export function MediaPreview({
           ) : null}
         </>
       ) : (
-        <MediaPreviewViewport key={current.url} media={current} view={view} onViewChange={updateView} onBackgroundClick={onClose} />
+        <MediaPreviewViewport
+          key={current.url}
+          media={current}
+          view={view}
+          scaleBounds={scaleBounds}
+          onViewChange={updateView}
+          onMetricsChange={currentIsImage ? updateMetrics : undefined}
+          onBackgroundClick={onClose}
+        />
       ) : null}
       {title || description || hasImages ? (
         <footer className="media-viewer-footer" onClick={closeOnBackground}>

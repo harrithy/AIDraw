@@ -90,6 +90,74 @@ describe("公共媒体预览", () => {
     expect(zoom()).toBe("100%");
   });
 
+  it("1:1 原尺寸按钮在加载前保持不可触发，加载后可与适应窗口互切并支持 4K 与快捷键 1", () => {
+    const rectSpy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      x: 0, y: 0, left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300, toJSON: () => ({})
+    });
+    const zoom = () => document.querySelector('[aria-label="缩放比例"]')?.textContent;
+    const loadImage = (width: number, height: number) => act(() => {
+      const img = document.querySelector<HTMLImageElement>(".media-zoom-viewport img")!;
+      Object.defineProperties(img, { naturalWidth: { value: width, configurable: true }, naturalHeight: { value: height, configurable: true } });
+      img.dispatchEvent(new Event("load", { bubbles: true }));
+    });
+    try {
+      act(() => root.render(<MediaPreview items={[image]} onClose={vi.fn()} />));
+      const actualButton = findButton("1:1 原尺寸");
+      expect(actualButton.textContent).toBe("1:1");
+      expect(actualButton.getAttribute("aria-disabled")).toBe("true");
+      expect(actualButton.getAttribute("aria-pressed")).toBe("false");
+      act(() => actualButton.click());
+      expect(zoom()).toBe("100%");
+
+      loadImage(1200, 900);
+      expect(actualButton.getAttribute("aria-disabled")).toBe("false");
+      expect(actualButton.title).toContain("1200×900");
+      act(() => actualButton.click());
+      expect(zoom()).toBe("300%");
+      expect(actualButton.getAttribute("aria-pressed")).toBe("true");
+      expect(actualButton.classList.contains("is-active")).toBe(true);
+      // 再次点击 1:1 切回适应窗口，快捷键 1 同样支持切换。
+      act(() => actualButton.click());
+      expect(zoom()).toBe("100%");
+      expect(actualButton.getAttribute("aria-pressed")).toBe("false");
+      act(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "1", bubbles: true })));
+      expect(zoom()).toBe("300%");
+      expect(actualButton.getAttribute("aria-pressed")).toBe("true");
+      act(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "1", bubbles: true })));
+      expect(zoom()).toBe("100%");
+
+      // 超出 800% 默认上限的 4K 图片也能准确切到 1:1 原尺寸。
+      act(() => root.render(<MediaPreview items={[{ url: "https://example.test/4k.png", alt: "4K 图" }]} onClose={vi.fn()} />));
+      loadImage(4096, 4096);
+      act(() => findButton("1:1 原尺寸").click());
+      expect(zoom()).toBe(`${Math.round((4096 / 300) * 100)}%`);
+      expect(findButton("1:1 原尺寸").getAttribute("aria-pressed")).toBe("true");
+      expect(findButton("放大图片").disabled).toBe(true);
+    } finally {
+      rectSpy.mockRestore();
+    }
+  });
+
+  it("混合视频与图片对比时，1:1 原尺寸取可见旧版本图片尺寸", () => {
+    const rectSpy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      x: 0, y: 0, left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300, toJSON: () => ({})
+    });
+    const zoom = () => document.querySelector('[aria-label="缩放比例"]')?.textContent;
+    try {
+      act(() => root.render(<MediaPreview items={[versions[0], { ...versions[1], kind: "video" }]} onClose={vi.fn()} />));
+      const img = document.querySelector<HTMLImageElement>('.image-comparison-layer[aria-hidden="false"] img')!;
+      act(() => {
+        Object.defineProperties(img, { naturalWidth: { value: 800, configurable: true }, naturalHeight: { value: 600, configurable: true } });
+        img.dispatchEvent(new Event("load", { bubbles: true }));
+      });
+      act(() => findButton("1:1 原尺寸").click());
+      expect(zoom()).toBe("200%");
+      expect(findButton("1:1 原尺寸").getAttribute("aria-pressed")).toBe("true");
+    } finally {
+      rectSpy.mockRestore();
+    }
+  });
+
   it("关闭重开同一图片，以及切换任务后返回，都从适应窗口开始", () => {
     const render = (key: string, items = [image]) => act(() => root.render(<MediaPreview items={items} comparisonKey={key} onClose={vi.fn()} />));
     const zoom = () => document.querySelector('[aria-label="缩放比例"]')?.textContent;

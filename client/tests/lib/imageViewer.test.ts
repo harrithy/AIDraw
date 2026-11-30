@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { constrainImageViewer, FIT_IMAGE_VIEW, isPointInsideViewerImage, MAX_VIEWER_SCALE, MIN_VIEWER_SCALE, zoomImageViewerAt } from "@/lib/imageViewer";
+import {
+  constrainImageViewer,
+  FIT_IMAGE_VIEW,
+  getActualImageScale,
+  getViewerScaleBounds,
+  isActualImageScale,
+  isPointInsideViewerImage,
+  MAX_VIEWER_SCALE,
+  MIN_VIEWER_SCALE,
+  zoomImageViewerAt
+} from "@/lib/imageViewer";
 
 describe("图片查看器缩放与边界", () => {
   it("按图片真实比例和变换后的位置识别留白，尺寸未就绪时保留媒体交互", () => {
@@ -10,6 +20,33 @@ describe("图片查看器缩放与边界", () => {
     expect(isPointInsideViewerImage({ x: 250, y: 0 }, { scale: 2, x: -100, y: 0 }, viewport, image)).toBe(false);
     expect(isPointInsideViewerImage({ x: 150, y: 0 }, { scale: 2, x: -100, y: 0 }, viewport, image)).toBe(true);
     expect(isPointInsideViewerImage({ x: 300, y: 0 }, FIT_IMAGE_VIEW, viewport, { width: 0, height: 0 })).toBe(true);
+  });
+
+  it("计算 1:1 原尺寸倍率，并为 4K 大图或极小图片自动扩展缩放上下限", () => {
+    expect(getActualImageScale({ width: 0, height: 600 }, { width: 1024, height: 1024 })).toBeNull();
+    expect(getActualImageScale({ width: 800, height: 600 }, { width: 0, height: 600 })).toBeNull();
+    expect(getActualImageScale({ width: 800, height: 600 }, { width: 1600, height: 1200 })).toBeCloseTo(2);
+    expect(getActualImageScale({ width: 800, height: 600 }, { width: 400, height: 800 })).toBeCloseTo(4 / 3);
+    expect(getActualImageScale({ width: 800, height: 600 }, { width: 200, height: 200 })).toBeCloseTo(1 / 3);
+
+    const fourKScale = getActualImageScale({ width: 400, height: 300 }, { width: 4096, height: 4096 })!;
+    expect(fourKScale).toBeCloseTo(4096 / 300);
+    expect(getViewerScaleBounds({ width: 400, height: 300 }, { width: 4096, height: 4096 })).toEqual({
+      min: MIN_VIEWER_SCALE,
+      max: fourKScale
+    });
+    expect(constrainImageViewer({ scale: fourKScale, x: 5000, y: -5000 }, { width: 400, height: 300 }, { width: 4096, height: 4096 })).toEqual({
+      scale: fourKScale,
+      x: (4096 - 400) / 2,
+      y: -(4096 - 300) / 2
+    });
+
+    const tinyBounds = getViewerScaleBounds({ width: 1000, height: 1000 }, { width: 100, height: 100 });
+    expect(tinyBounds).toEqual({ min: 0.1, max: MAX_VIEWER_SCALE });
+    expect(isActualImageScale(fourKScale, fourKScale)).toBe(true);
+    expect(isActualImageScale(fourKScale * 1.004, fourKScale)).toBe(true);
+    expect(isActualImageScale(fourKScale * 1.2, fourKScale)).toBe(false);
+    expect(isActualImageScale(1, null)).toBe(false);
   });
 
   it("缩放后鼠标下的图片坐标保持不变", () => {
