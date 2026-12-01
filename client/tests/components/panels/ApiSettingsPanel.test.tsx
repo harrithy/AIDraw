@@ -2,6 +2,8 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ApiSettingsPanel } from "@/components/panels/ApiSettingsPanel";
+import { DEFAULT_IMAGE_HOST_URL } from "@/lib/imageHostConfig";
+import { getImageHostSettings, saveImageHostSettings } from "@/lib/imageHostSettings";
 import type { ImageProviderSettings } from "@/types";
 
 const mockSettings: ImageProviderSettings = {
@@ -33,6 +35,49 @@ describe("ApiSettingsPanel component", () => {
     });
     container.remove();
     vi.unstubAllGlobals();
+  });
+
+  it("saves a custom image host and restores the built-in host from the settings tab", () => {
+    const onSave = vi.fn();
+    const selectTab = (name: string) => {
+      const tab = [...container.querySelectorAll<HTMLButtonElement>("[role=tab]")].find((button) => button.textContent === name);
+      act(() => tab!.click());
+    };
+    const setInputValue = (input: HTMLInputElement, value: string) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+
+    try {
+      saveImageHostSettings({ url: "", authCode: "", token: "" });
+      act(() => root.render(<ApiSettingsPanel settings={mockSettings} onSave={onSave} />));
+      selectTab("图床");
+      const form = container.querySelector<HTMLFormElement>('form[aria-label="图床设置"]')!;
+      const urlInput = form.querySelector<HTMLInputElement>('input[type="url"]')!;
+      expect(urlInput.value).toBe(DEFAULT_IMAGE_HOST_URL);
+
+      act(() => {
+        setInputValue(urlInput, "https://imgbed.example.com/");
+        setInputValue(form.querySelector<HTMLInputElement>('input[type="password"]')!, "example-code");
+      });
+      act(() => form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+      expect(getImageHostSettings()).toEqual({
+        url: "https://imgbed.example.com",
+        authCode: "example-code",
+        token: ""
+      });
+      expect(form.querySelector('[role="status"]')?.textContent).toBe("图床设置已保存。");
+
+      selectTab("内置供应商");
+      selectTab("图床");
+      expect(container.querySelector<HTMLInputElement>('input[type="url"]')?.value).toBe("https://imgbed.example.com");
+      const reset = [...container.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "恢复默认");
+      act(() => reset!.click());
+      expect(getImageHostSettings()).toEqual({ url: DEFAULT_IMAGE_HOST_URL, authCode: "", token: "" });
+      expect(onSave).not.toHaveBeenCalled();
+    } finally {
+      saveImageHostSettings({ url: "", authCode: "", token: "" });
+    }
   });
 
   it("renders saved credentials list with badges and active marker", () => {

@@ -1,7 +1,7 @@
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { Key, Loader2, Save, Settings, Trash2 } from "lucide-react";
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useId, useRef, useState } from "react";
 import {
   Select,
   SelectContent,
@@ -12,6 +12,7 @@ import {
 } from "../ui/select";
 import { prefersReducedMotion } from "../../lib/motion";
 import { CustomProviderPanel } from "./CustomProviderPanel";
+import { ImageHostSettingsPanel } from "./ImageHostSettingsPanel";
 import type {
   ApiProviderId,
   ImageProviderSettings,
@@ -50,13 +51,15 @@ export function ApiSettingsPanel({
 }: ApiSettingsPanelProps) {
   const settingsRef = useRef<HTMLDivElement | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const imageHostTabId = useId();
+  const imageHostPanelId = useId();
   const [provider, setProvider] = useState<ApiProviderId>("duomi");
   const [providerOpen, setProviderOpen] = useState(false);
   const [savedKeySelectOpen, setSavedKeySelectOpen] = useState(false);
   const [importText, setImportText] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
-  const [settingsTab, setSettingsTab] = useState<"builtin" | "custom">(settings.activeCustomProviderId ? "custom" : "builtin");
+  const [settingsTab, setSettingsTab] = useState<"builtin" | "custom" | "image-host">(settings.activeCustomProviderId ? "custom" : "builtin");
 
   useEffect(() => {
     if (!autoFocusApiKey) return;
@@ -175,12 +178,16 @@ export function ApiSettingsPanel({
         </div>
       ) : null}
 
-      <div className="provider-settings-tabs" role="tablist" aria-label="接入方式">
+      <div className="provider-settings-tabs" role="tablist" aria-label="接口设置">
         <button type="button" role="tab" aria-selected={settingsTab === "builtin"} onClick={() => setSettingsTab("builtin")}>内置供应商</button>
         <button type="button" role="tab" aria-selected={settingsTab === "custom"} onClick={() => setSettingsTab("custom")}>自定义中转{settings.customProviders?.length ? " · " + settings.customProviders.length : ""}</button>
+        <button type="button" role="tab" id={imageHostTabId} aria-controls={imageHostPanelId} aria-selected={settingsTab === "image-host"} onClick={() => setSettingsTab("image-host")}>图床</button>
       </div>
       {settingsTab === "custom" ? <CustomProviderPanel settings={settings} onSave={onSave} /> : null}
-      <div className="builtin-provider-fields" hidden={settingsTab === "custom"}>
+      <div id={imageHostPanelId} role="tabpanel" aria-labelledby={imageHostTabId} hidden={settingsTab !== "image-host"}>
+        {settingsTab === "image-host" ? <ImageHostSettingsPanel /> : null}
+      </div>
+      <div className="builtin-provider-fields" hidden={settingsTab !== "builtin"}>
       <label>
         正在使用
         <Select

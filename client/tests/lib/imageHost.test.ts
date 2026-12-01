@@ -66,6 +66,76 @@ describe("imageHost 媒体上传", () => {
     );
   });
 
+  it("给自定义图床根地址补上上传路径，用认证码上传并补全返回的相对地址", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve([{ src: "/file/reference.png" }])
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const file = new File(["image-data"], "reference.png", { type: "image/png" });
+
+    await expect(uploadMediaToHost(file, {
+      url: "https://imgbed.example.com/",
+      authCode: "a+/b",
+      token: ""
+    })).resolves.toBe("https://imgbed.example.com/file/reference.png");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://imgbed.example.com/upload?authCode=a%2B%2Fb",
+      {
+        method: "POST",
+        body: expect.any(FormData),
+        credentials: "omit",
+        redirect: "error",
+        referrerPolicy: "no-referrer"
+      }
+    );
+    expect(fetchMock.mock.calls[0]?.[1].body.get("file")).toMatchObject({ name: "reference.png" });
+  });
+
+  it("保留完整上传地址和查询参数，并支持 Bearer Token 和公开链接", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({
+        src: "/file/reference.png",
+        publicUrl: "https://cdn.example.com/reference.png"
+      })
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(uploadMediaToHost(new File(["image-data"], "reference.png"), {
+      url: "https://imgbed.example.com/api/files?responseFormat=object",
+      authCode: "",
+      token: "upload-token"
+    })).resolves.toBe("https://cdn.example.com/reference.png");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://imgbed.example.com/api/files?responseFormat=object",
+      expect.objectContaining({ headers: { Authorization: "Bearer upload-token" } })
+    );
+  });
+
+  it("自定义图床返回纯文本 401 时提示检查上传凭据", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("Unauthorized", { status: 401 })));
+
+    await expect(uploadMediaToHost(new File(["image-data"], "reference.png"), {
+      url: "https://imgbed.example.com",
+      authCode: "",
+      token: ""
+    })).rejects.toThrow("请检查认证码或 API Token 的上传权限");
+  });
+
+  it("拒绝非 HTTP 图片链接或不完整的成功响应", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve([null, { src: "javascript:invalid" }, { url: "?authCode=private" }])
+    }));
+
+    await expect(uploadMediaToHost(new File(["image-data"], "reference.png"), {
+      url: "https://imgbed.example.com",
+      authCode: "",
+      token: ""
+    })).rejects.toThrow("未返回可用的图片或视频地址");
+  });
+
   it("由服务端直接转存远程视频，浏览器只发送媒体地址", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,

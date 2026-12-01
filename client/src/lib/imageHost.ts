@@ -1,4 +1,6 @@
-const IMAGE_UPLOAD_BASE_URL = "https://image.harrio.xyz";
+import { extractUploadedImageUrl, getImageUploadEndpoint, isDefaultImageHost, type ImageHostSettings } from "./imageHostConfig";
+import { getImageHostSettings } from "./imageHostSettings";
+
 const IMAGE_UPLOAD_PROXY_PATH = "/image-upload/upload";
 const MEDIA_PROXY_PATH = "/api/media-proxy";
 
@@ -18,11 +20,6 @@ export const getMediaProxyUrl = (mediaUrl: string) => {
   }
   return mediaUrl;
 };
-
-type MediaUploadResponse = Array<{
-  src?: string;
-  url?: string;
-}>;
 
 type MediaKind = "image" | "video";
 
@@ -48,36 +45,54 @@ const getErrorMessage = (payload: unknown, fallback: string) => {
     data?.data?.description,
     data?.msg
   ].find((value) => typeof value === "string" && value.trim());
-  const details = typeof apiError === "object" ? [apiError.code, apiError.type].filter(Boolean).join(" / ") : "";
+  const details = apiError && typeof apiError === "object" ? [apiError.code, apiError.type].filter(Boolean).join(" / ") : "";
   if (message && details) return `${message}（${details}）`;
   return message ?? fallback;
 };
 
-const extractUploadedMediaUrl = (payload: MediaUploadResponse | null) => {
-  const uploaded = payload?.find((item) => typeof item.src === "string" || typeof item.url === "string");
-  const rawUrl = uploaded?.src ?? uploaded?.url;
-  if (!rawUrl) throw new Error("图床上传成功，但未返回媒体地址");
-  return new URL(rawUrl, IMAGE_UPLOAD_BASE_URL).toString();
-};
-
 /** 上传本地图片或视频，并返回图床提供的公网地址。 */
-export const uploadMediaToHost = async (file: File) => {
+export const uploadMediaToHost = async (file: File, settings = getImageHostSettings()) => {
+  const endpoint = getImageUploadEndpoint(settings.url);
+  const useDefault = isDefaultImageHost(settings);
   const body = new FormData();
   body.append("file", file);
 
   try {
-    const response = await fetch(IMAGE_UPLOAD_PROXY_PATH, { method: "POST", body });
-    const payload = (await response.json().catch(() => null)) as MediaUploadResponse | null;
+    const response = useDefault
+      ? await fetch(IMAGE_UPLOAD_PROXY_PATH, { method: "POST", body })
+      : await uploadToCustomHost(endpoint, body, settings);
+    const payload: unknown = await response.json().catch(() => null);
     if (!response.ok) {
-      throw new Error(getErrorMessage(payload, `图床上传失败：HTTP ${response.status}`));
+      const reason = !useDefault && (response.status === 401 || response.status === 403)
+        ? "图床拒绝上传，请检查认证码或 API Token 的上传权限"
+        : `图床上传失败：HTTP ${response.status}`;
+      throw new Error(getErrorMessage(payload, reason));
     }
-    return extractUploadedMediaUrl(payload);
+    const url = extractUploadedImageUrl(payload, endpoint);
+    if (!url) throw new Error("图床上传成功，但未返回可用的图片或视频地址");
+    return url;
   } catch (error) {
     if (error instanceof TypeError) {
-      throw new Error("上传到图床失败：可能是网络不可达、CORS 限制，或 image.harrio.xyz 暂时不可用");
+      throw new Error(useDefault
+        ? "上传到默认图床失败，请检查网络连接或图床状态"
+        : "无法连接自定义图床，请检查上传接口地址、跨域上传设置和重定向");
     }
     throw error;
   }
+};
+
+const uploadToCustomHost = (endpoint: URL, body: FormData, { authCode, token }: ImageHostSettings) => {
+  const requestUrl = new URL(endpoint);
+  if (authCode) requestUrl.searchParams.set("authCode", authCode);
+
+  return fetch(requestUrl.href, {
+    method: "POST",
+    body,
+    credentials: "omit",
+    redirect: "error",
+    referrerPolicy: "no-referrer",
+    ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {})
+  });
 };
 
 /** 让同源服务端把远程媒体直接转存到图床，浏览器不再中转大文件。 */
@@ -119,7 +134,8 @@ const mediaExtensionFromType = (mimeType: string, mediaUrl: string) => {
   if (mimeType.includes("webp")) return "webp";
   if (mimeType.includes("gif")) return "gif";
   if (mimeType.includes("svg")) return "svg";
-  if (mimeType.startsWith("image/")) return "png";
+  if (mimeType.includes("avif")) return "avif";
+  if (mimeType.includes("png")) return "png";
 
   try {
     const extension = new URL(mediaUrl).pathname.match(/\.([a-z0-9]+)$/i)?.[1];
@@ -142,7 +158,7 @@ const resolveMediaKind = (mimeType: string, mediaUrl: string, expectedKind: Medi
     extension = "";
   }
   if (["mp4", "webm", "mov"].includes(extension)) return "video";
-  if (["png", "jpg", "jpeg", "webp", "gif", "svg"].includes(extension)) return "image";
+  if (["png", "jpg", "jpeg", "webp", "gif", "svg", "avif"].includes(extension)) return "image";
   return expectedKind;
 };
 
@@ -162,7 +178,8 @@ export const createFileFromMediaUrl = async (mediaUrl: string, jobId: string, ex
         ? "video/mp4"
         : "image/png";
     const extension = mediaExtensionFromType(mimeType, mediaUrl);
-    return new File([blob], `aidraw-${jobId}.${extension}`, { type: mimeType });
+    const safeJobId = jobId.replace(/[^a-z0-9_-]/gi, "-") || "media";
+    return new File([blob], `aidraw-${safeJobId}.${extension}`, { type: mimeType });
   } catch (error) {
     if (error instanceof TypeError) {
       throw new Error("读取最新媒体失败：远程服务器可能不允许浏览器跨域读取该文件");

@@ -42,7 +42,7 @@ export function ApiSettingsDialog({
             <Settings size={22} />
           </div>
           <DialogDescription>
-            配置浏览器本地保存的 API Key，并选择要使用的 API 供应商。
+            在浏览器中保存 API 凭据，并配置绘图供应商和图片上传图床。
           </DialogDescription>
         </DialogHeader>
         <ApiSettingsPanel settings={settings} onSave={onSave} variant="dialog" autoFocusApiKey={open} />

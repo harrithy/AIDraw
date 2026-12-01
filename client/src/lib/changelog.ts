@@ -27,10 +27,31 @@ export const READ_RELEASES_STORAGE_KEY = "aidraw-read-releases-list";
  */
 export const INITIAL_RELEASES: ReleaseNote[] = [
   {
+    version: "v2.0.4",
+    title: "支持自定义上传图床",
+    date: "2026-12-01",
+    badge: "✨ 最新版本",
+    summary:
+      "上传本地参考图、导入素材或将生成结果保存到素材库时，可以使用自己配置的图床。",
+    items: [
+      {
+        category: "feature",
+        title: "在接口设置中填写图床地址",
+        description: "打开「接口设置 → 图床」，输入允许跨域上传的 HTTPS 站点地址或完整上传接口。只填站点地址时，应用会使用该站点的 /upload 接口。",
+        tag: "图床"
+      },
+      {
+        category: "feature",
+        title: "支持认证图床和恢复默认",
+        description: "需要认证的图床可填写上传认证码或有上传权限的 API Token。设置保存在当前浏览器，点击「恢复默认」可切回内置图床。",
+        tag: "上传设置"
+      }
+    ]
+  },
+  {
     version: "v2.0.3",
     title: "图片预览新增 1:1 原尺寸查看",
     date: "2026-11-30",
-    badge: "✨ 最新版本",
     summary:
       "全屏图片预览工具栏新增「1:1」原尺寸切换按钮与快捷键 1，支持按原始分辨率直接查看图片细节，并适配 4K 高清大图与小尺寸图片。",
     items: [

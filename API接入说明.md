@@ -39,7 +39,7 @@ NANO-BANANA 默认选择 `gemini-3-pro-image-preview`。接口文档右侧显示
 - NANO-BANANA 文生图调用 `POST /api/gemini/nano-banana`。
 - NANO-BANANA 图生图调用 `POST /api/gemini/nano-banana-edit`，参考图使用 `image_urls`，最多 10 张。
 - NANO-BANANA 创建接口返回 `data.task_id`，项目轮询 `GET /api/gemini/nano-banana/{id}`，成功后读取 `data.data.images[0].url`。
-- 上传或粘贴本地参考图时，会先调用同源代理 `POST /image-upload/upload`，由 Vite/Vercel 转发到 `https://image.harrio.xyz/upload`，把 `file` 上传到图床，再使用返回的公网 URL。
+- 上传或粘贴本地参考图时，默认调用同源代理 `POST /image-upload/upload`，由 Vite/Vercel 转发到 `https://image.harrio.xyz/upload`。在 **API 接口设置 → 图床** 保存自定义地址后，浏览器直接向该 HTTPS 接口上传 `multipart/form-data` 的 `file` 字段。上传成功后使用图床返回的公网 URL。
 - 创建栏的 Size 会作为请求体 `size` 发送，默认值为 `auto`；选择自定义时会发送实际的 `宽x高`。
 - 创建接口只返回任务 `id`，项目会继续轮询 `GET /v1/tasks/{id}`。
 - 任务成功后，项目读取 `data.images[0].url` 作为画布图片地址。
@@ -70,7 +70,7 @@ NANO-BANANA 默认选择 `gemini-3-pro-image-preview`。接口文档右侧显示
 }
 ```
 
-没有参考图时不会发送 `image` 字段。真实多米请求的参考图只发送公网 `http(s)` 图片 URL；本地上传或粘贴图片会先通过 `/image-upload/upload` 上传到 `https://image.harrio.xyz/` 获取 URL，不会再把 `data:image/...;base64` 发送给多米。`size` 支持 `auto`、`1024x1024`、`1792x1024`、`1024x1792`、自定义 `宽x高`，以及 `1:1`、`3:2`、`2:3`、`16:9`、`9:16`、`1:2`、`2:1`、`4:3`、`3:4`、`5:4`、`4:5`。
+有参考图时才发送 `image` 字段，其中只包含公网 `http(s)` 图片 URL。本地上传或粘贴的图片会先上传到当前配置的图床，再将返回的公开链接发送给多米。`size` 支持 `auto`、`1024x1024`、`1792x1024`、`1024x1792`、自定义 `宽x高`，以及 `1:1`、`3:2`、`2:3`、`16:9`、`9:16`、`1:2`、`2:1`、`4:3`、`3:4`、`5:4`、`4:5`。
 
 自定义尺寸要求：宽和高都能被 16 整除；每条边范围为 16 到 3840；像素预算为 655,360 到 8,294,400。`quality` 支持 `low`、`medium`、`high`。
 

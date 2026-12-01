@@ -1,5 +1,7 @@
 import type { UploadedImage } from "../../types";
-import { uploadMediaToHost, uploadMediaUrlToHost } from "../imageHost";
+import { createFileFromMediaUrl, uploadMediaToHost, uploadMediaUrlToHost } from "../imageHost";
+import { isDefaultImageHost, type ImageHostSettings } from "../imageHostConfig";
+import { getImageHostSettings } from "../imageHostSettings";
 import { getJobOutputImages, getJobVisualKind } from "../jobImages";
 import { FOLDER_STORE, openDb, UPLOADED_IMAGE_STORE } from "../storage/database";
 import { ensureFolder, ensureJob } from "../storage/entities";
@@ -35,12 +37,12 @@ const saveUploadedMedia = async (image: UploadedImage): Promise<UploadedImage> =
   return image;
 };
 
-const uploadImage = async (folderId: string, file: File): Promise<UploadedImage> => {
+const uploadImage = async (folderId: string, file: File, settings?: ImageHostSettings): Promise<UploadedImage> => {
   await ensureFolder(folderId);
   return saveUploadedMedia({
     id: createId(),
     folderId,
-    url: await uploadMediaToHost(file),
+    url: await uploadMediaToHost(file, settings),
     originalName: file.name || "上传素材",
     mimeType: file.type || "application/octet-stream",
     byteSize: file.size,
@@ -91,12 +93,18 @@ export const uploadedImagesApi = {
    * @returns 上传后的素材记录
    */
   uploadLatestJobMedia: async (jobId: string): Promise<UploadedImage> => {
+    const settings = getImageHostSettings();
     const job = await ensureJob(jobId);
     const outputMedia = getJobOutputImages(job);
     const latestMediaUrl = outputMedia[outputMedia.length - 1];
     if (!latestMediaUrl) throw new Error("该任务还没有可上传的结果");
     const expectedKind = getJobVisualKind(job, latestMediaUrl);
     if (!expectedKind) throw new Error("音频或文件结果不能加入图片素材库");
+
+    if (!isDefaultImageHost(settings)) {
+      const file = await createFileFromMediaUrl(latestMediaUrl, job.id, expectedKind);
+      return uploadImage(job.folderId, file, settings);
+    }
 
     const media = await uploadMediaUrlToHost(
       latestMediaUrl,

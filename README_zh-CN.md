@@ -166,7 +166,11 @@ npm test
 
 ### 图片上传
 
-图生图模式下粘贴或拖拽本地图片时，图片会先上传到图床（`image.harrio.xyz`），再将公网 URL 发送给绘图 API。本地开发时 Vite 已配置代理转发，生产环境通过 Vercel rewrites 处理。
+图生图模式下，本地参考图会先上传到图床，再将公网链接发送给绘图 API。内置图床为 `image.harrio.xyz`。
+
+打开 **API 接口设置 → 图床**，可为参考图和保存到素材库的媒体指定自己的图床。填写 `https://your-imgbed.pages.dev/` 这样的 HTTPS 站点地址会使用该站点的 `/upload` 接口，也可以填写带查询参数的完整 HTTPS 上传接口。如果图床要求认证，请填写上传认证码或具有上传权限的 API Token，二选一。点击 **保存图床设置** 生效，点击 **恢复默认** 切回内置图床。
+
+浏览器会直接向自定义图床上传文件。图床需允许跨域 `POST`，接收 `multipart/form-data` 的 `file` 字段，并以 JSON 返回 `src`、`url` 或 `publicUrl` 形式的公网图片链接。CloudFlare ImgBed 使用这种上传格式。[CloudFlare ImgBed 上传 API](https://cfbed.sanyue.de/api/upload.html)
 
 ### 支持的图片尺寸
 

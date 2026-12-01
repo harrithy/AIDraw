@@ -157,7 +157,11 @@ npm run check
 
 ### 画像アップロード
 
-Image-to-Image モードでローカル画像を貼り付けまたはドラッグ＆ドロップすると、画像はまず画像ホスティングサービス（`image.harrio.xyz`）にアップロードされ、生成された公開 URL が作画 API に送信されます。ローカル開発時は Vite がアップロードリクエストをプロキシ転送し、本番環境では Vercel の rewrites で処理します。
+Image-to-Image モードでは、ローカルの参照画像を画像ホストにアップロードし、その公開 URL を作画 API に送信します。既定のホストは `image.harrio.xyz` です。
+
+**API 設定 → 画像ホスト**（`API 接口设置 → 图床`）で、参照画像と素材ライブラリに保存するメディアのアップロード先を変更できます。`https://your-imgbed.pages.dev/` のような HTTPS のサイト URL を入力すると、そのサイトの `/upload` を使用します。クエリパラメーターを含む完全な HTTPS アップロード URL も入力できます。認証が必要な場合は、アップロード用認証コードまたはアップロード権限のある API トークンのいずれかを設定します。設定を保存するか、**既定に戻す** を選んで標準のホストに切り替えます。
+
+カスタムホストにはブラウザーから直接アップロードします。ホストはクロスオリジンの `POST` を許可し、`multipart/form-data` の `file` フィールドを受け取り、公開画像 URL を `src`、`url`、`publicUrl` のいずれかで JSON に返す必要があります。CloudFlare ImgBed はこのアップロード形式に対応しています。[CloudFlare ImgBed Upload API](https://cfbed.sanyue.de/en/api/upload.html)
 
 ### 対応画像サイズ
 

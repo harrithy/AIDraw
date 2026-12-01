@@ -21,7 +21,7 @@ describe("changelog and release announcement system", () => {
 
   it("should have valid release notes structure", () => {
     expect(INITIAL_RELEASES.length).toBeGreaterThan(0);
-    expect(LATEST_RELEASE.version).toBe("v2.0.3");
+    expect(LATEST_RELEASE.version).toBe("v2.0.4");
     expect(LATEST_RELEASE.title).toBeTruthy();
     expect(LATEST_RELEASE.items.length).toBeGreaterThan(0);
   });
@@ -43,15 +43,15 @@ describe("changelog and release announcement system", () => {
     expect(checkHasUnreadRelease()).toBe(false);
   });
 
-  it("读过上一版的用户仍能看到图片预览 1:1 原尺寸更新公告", () => {
+  it("读过上一版的用户仍能看到自定义图床公告", () => {
     // 模拟旧版本已全部读完，新增公告不会被旧已读记录覆盖。
     INITIAL_RELEASES.slice(1).forEach((release) => markReleaseAsRead(release.version));
     expect(getUnreadReleasesCount()).toBe(1);
     expect(isReleaseRead(LATEST_RELEASE.version)).toBe(false);
-    expect(LATEST_RELEASE.summary).toContain("1:1");
-    const previewFeature = LATEST_RELEASE.items.find((item) => item.tag === "图片预览");
-    expect(previewFeature?.category).toBe("feature");
-    expect(previewFeature?.description).toContain("快捷键 1");
+    expect(LATEST_RELEASE.title).toContain("自定义上传图床");
+    const imageHostFeature = LATEST_RELEASE.items.find((item) => item.tag === "图床");
+    expect(imageHostFeature?.category).toBe("feature");
+    expect(imageHostFeature?.description).toContain("接口设置 → 图床");
   });
 
   it("should accumulate and preserve historical releases in local storage", () => {

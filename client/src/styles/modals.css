@@ -521,6 +521,34 @@
   margin-top: 8px;
 }
 
+.image-host-settings-form {
+  display: grid;
+  gap: 12px;
+}
+
+.image-host-settings-hint,
+.image-host-settings-status,
+.image-host-settings-error {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: calc(12px + var(--ui-font-size-offset, 2px));
+  line-height: 1.6;
+}
+
+.image-host-settings-error {
+  color: var(--destructive);
+}
+
+.image-host-settings-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.image-host-settings-actions button {
+  min-height: 42px;
+}
+
 /* 已保存凭据列表管理区 */
 .saved-keys-section {
   margin-top: 14px;

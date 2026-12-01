@@ -168,7 +168,11 @@ The **ChatGPT** model group also supports `gpt-image-2.5-flare`, `gpt-image-2.5-
 
 ### Image Upload
 
-In Image-to-Image mode, when you paste or drag-and-drop a local image, it is first uploaded to an image hosting service (`image.harrio.xyz`), and the resulting public URL is sent to the drawing API. In local development, Vite proxies the upload request; in production, Vercel rewrites handle it.
+In Image-to-Image mode, AIDraw uploads local reference images to an image host and sends their public URLs to the drawing API. The default host is `image.harrio.xyz`.
+
+To use your own host for reference images and media saved to the library, open **API Settings → Image Host** (`API 接口设置 → 图床`). Enter an HTTPS site address such as `https://your-imgbed.pages.dev/` to use its `/upload` endpoint, or enter the full HTTPS upload endpoint with any required query parameters. If your host requires authentication, enter either its upload access code or an API token with upload permission. Save the settings, or choose **Restore Default** to return to the built-in host.
+
+The browser sends custom uploads directly to the host. The host must allow cross-origin `POST` requests with a `multipart/form-data` field named `file` and return JSON with a public image URL in `src`, `url`, or `publicUrl`. CloudFlare ImgBed uses this upload format. [CloudFlare ImgBed Upload API](https://cfbed.sanyue.de/en/api/upload.html)
 
 Drop image files anywhere on the page to upload them and add them as references for the current creation. A collapsed creation panel opens automatically. While editing a task, dropped images are added to that editor instead. Create or select a folder before uploading.
 
