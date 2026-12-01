@@ -1697,6 +1697,33 @@ button:disabled {
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
+.image-host-upload-select {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: calc(11px + var(--ui-font-size-offset));
+}
+
+.image-host-upload-select select {
+  max-width: min(100%, 13rem);
+  min-height: 32px;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-strong);
+  color: var(--ink);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.image-host-upload-select select:focus-visible {
+  outline: 2px solid var(--green-dark);
+  outline-offset: 2px;
+}
+
 .global-asset-library-header {
   display: flex;
   align-items: center;
@@ -1710,6 +1737,7 @@ button:disabled {
 .global-asset-library-title {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 8px;
   color: var(--ink);
   font-size: calc(13.5px + var(--ui-font-size-offset));
@@ -1733,13 +1761,17 @@ button:disabled {
 
 .global-asset-header-actions {
   display: flex;
+  min-width: 0;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
 }
 
 .global-asset-upload-btn {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 5px;
   padding: 5px 10px;
   border-radius: 7px;

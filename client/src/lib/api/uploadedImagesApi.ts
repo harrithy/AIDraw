@@ -90,10 +90,10 @@ export const uploadedImagesApi = {
   /**
    * 将任务生成的最新图片或视频上传到图床并记录。
    * @param jobId - 任务 ID
+   * @param settings - 可选的本次上传图床配置
    * @returns 上传后的素材记录
    */
-  uploadLatestJobMedia: async (jobId: string): Promise<UploadedImage> => {
-    const settings = getImageHostSettings();
+  uploadLatestJobMedia: async (jobId: string, settings = getImageHostSettings()): Promise<UploadedImage> => {
     const job = await ensureJob(jobId);
     const outputMedia = getJobOutputImages(job);
     const latestMediaUrl = outputMedia[outputMedia.length - 1];

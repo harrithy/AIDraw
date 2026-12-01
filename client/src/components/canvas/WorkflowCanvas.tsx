@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type PointerEv
 import { useCanvasViewport } from "../../hooks/useCanvasViewport";
 import { type PositionedJob } from "../../lib/canvas";
 import { getCanvasLinks, getVisibleCanvasJobs, getVisibleCanvasLinks } from "../../lib/canvasVisibility";
+import type { ImageHostSettings } from "../../lib/imageHostConfig";
 import type { CardLayoutPreferences } from "../../lib/uiPreferences";
 import type { DrawFolder, DrawJob } from "../../types";
 import { EmptyCanvas } from "./EmptyCanvas";
@@ -50,7 +51,7 @@ type WorkflowCanvasProps = {
   onRetryJob: (jobId: string) => void;
   onEditRetryJob: (job: DrawJob) => void;
   onDeleteJob?: (jobId: string) => void;
-  onUploadLatestMedia?: (jobId: string) => Promise<void>;
+  onUploadLatestMedia?: (jobId: string, settings?: ImageHostSettings) => Promise<void>;
   onUseImage?: (url: string) => void;
   cardPreferences: CardLayoutPreferences;
 };

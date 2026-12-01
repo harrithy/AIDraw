@@ -168,7 +168,9 @@ npm test
 
 图生图模式下，本地参考图会先上传到图床，再将公网链接发送给绘图 API。内置图床为 `image.harrio.xyz`。
 
-打开 **API 接口设置 → 图床**，可为参考图和保存到素材库的媒体指定自己的图床。填写 `https://your-imgbed.pages.dev/` 这样的 HTTPS 站点地址会使用该站点的 `/upload` 接口，也可以填写带查询参数的完整 HTTPS 上传接口。如果图床要求认证，请填写上传认证码或具有上传权限的 API Token，二选一。点击 **保存图床设置** 生效，点击 **恢复默认** 切回内置图床。
+打开 **接口设置 → 图床**，点击 **添加图床** 可保存多个图床。填写 `https://your-imgbed.pages.dev/` 这样的 HTTPS 站点地址会使用该站点的 `/upload` 接口，也可以填写带查询参数的完整 HTTPS 上传接口。如果图床要求认证，请填写上传认证码或具有上传权限的 API Token，二选一。
+
+可将列表中的任一图床设为默认。上传参考图或总素材库文件前可以临时改选，上传生成结果时会弹出图床菜单。已有的自定义图床会自动加入列表，并保留为默认图床。
 
 浏览器会直接向自定义图床上传文件。图床需允许跨域 `POST`，接收 `multipart/form-data` 的 `file` 字段，并以 JSON 返回 `src`、`url` 或 `publicUrl` 形式的公网图片链接。CloudFlare ImgBed 使用这种上传格式。[CloudFlare ImgBed 上传 API](https://cfbed.sanyue.de/api/upload.html)
 

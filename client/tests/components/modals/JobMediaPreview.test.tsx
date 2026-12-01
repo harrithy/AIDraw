@@ -3,6 +3,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { DrawJob } from "@/types";
 import { JobMediaPreview } from "@/components/modals/JobMediaPreview";
+import type { ImageHostSettings } from "@/lib/imageHostConfig";
+import { getImageHostProfiles, saveImageHostProfile } from "@/lib/imageHostSettings";
 
 const mocks = vi.hoisted(() => ({ download: vi.fn(), success: vi.fn(), error: vi.fn() }));
 vi.mock("@/lib/download", () => ({ downloadImage: mocks.download }));
@@ -24,16 +26,17 @@ describe("任务预览顶部操作", () => {
   let retry: Mock<(jobId: string) => void>;
   let edit: Mock<(job: DrawJob) => void>;
   let remove: Mock<(jobId: string) => void>;
-  let upload: Mock<(jobId: string) => Promise<void>>;
+  let upload: Mock<(jobId: string, settings?: ImageHostSettings) => Promise<void>>;
   beforeEach(() => {
+    window.localStorage.clear();
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     close = vi.fn<() => void>(); retry = vi.fn<(jobId: string) => void>(); edit = vi.fn<(job: DrawJob) => void>();
-    remove = vi.fn<(jobId: string) => void>(); upload = vi.fn<(jobId: string) => Promise<void>>().mockResolvedValue(undefined);
+    remove = vi.fn<(jobId: string) => void>(); upload = vi.fn<(jobId: string, settings?: ImageHostSettings) => Promise<void>>().mockResolvedValue(undefined);
     mocks.download.mockReset().mockResolvedValue(undefined);
     mocks.success.mockReset(); mocks.error.mockReset();
     container = document.createElement("div"); document.body.appendChild(container); root = createRoot(container);
   });
-  afterEach(() => { act(() => root.unmount()); container.remove(); vi.restoreAllMocks(); });
+  afterEach(() => { act(() => root.unmount()); container.remove(); window.localStorage.clear(); vi.restoreAllMocks(); });
   const render = (props: Partial<ComponentProps<typeof JobMediaPreview>> = {}) => act(() => root.render(
     <JobMediaPreview job={job} items={[image]} onClose={close} onRetry={retry} onEditRetry={edit}
       onDelete={remove} onUploadLatestMedia={upload} downloadName="测试任务" {...props} />
@@ -112,5 +115,19 @@ describe("任务预览顶部操作", () => {
     await act(async () => button("上传最新结果到图床").click());
     expect(upload).toHaveBeenCalledTimes(2);
     expect(mocks.success).toHaveBeenCalledWith("最新结果已上传到图床");
+  });
+
+  it("有多个图床时先等用户选定本次上传的目的地", async () => {
+    const originalDefault = getImageHostProfiles().activeProfileId;
+    const selected = saveImageHostProfile({ name: "备用图床", url: "https://backup.example.com", authCode: "", token: "" });
+    render();
+
+    await openMenu("上传最新结果到图床");
+    expect(upload).not.toHaveBeenCalled();
+    await act(async () => item("备用图床").click());
+
+    expect(upload).toHaveBeenCalledExactlyOnceWith(job.id, selected);
+    expect(getImageHostProfiles().activeProfileId).toBe(originalDefault);
+    expect(close).not.toHaveBeenCalled();
   });
 });

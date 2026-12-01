@@ -146,6 +146,29 @@ describe("uploadedImagesApi", () => {
     expect(addUploadedImage).toHaveBeenCalledWith(uploaded);
   });
 
+  it("uses the explicitly chosen built-in host even when the default is a custom host", async () => {
+    vi.mocked(ensureJob).mockResolvedValue(completedJob);
+    vi.mocked(getImageHostSettings).mockReturnValue({ url: "https://images.example/upload", authCode: "code", token: "" });
+    const media = {
+      url: "https://image.harrio.xyz/file/result.png",
+      originalName: "aidraw-job-1.png",
+      mimeType: "image/png",
+      byteSize: 1024
+    };
+    vi.mocked(uploadMediaUrlToHost).mockResolvedValue(media);
+
+    const uploaded = await uploadedImagesApi.uploadLatestJobMedia(completedJob.id, {
+      url: DEFAULT_IMAGE_HOST_URL,
+      authCode: "",
+      token: ""
+    });
+
+    expect(uploadMediaUrlToHost).toHaveBeenCalledWith(completedJob.outputImageUrl, completedJob.id, "image");
+    expect(getImageHostSettings).not.toHaveBeenCalled();
+    expect(createFileFromMediaUrl).not.toHaveBeenCalled();
+    expect(uploaded.url).toBe(media.url);
+  });
+
   it("does not save a record or fall back when the custom host rejects an upload", async () => {
     const settings = { url: "https://images.example/upload", authCode: "", token: "" };
     const file = new File(["image-data"], "aidraw-job-1.png", { type: "image/png" });

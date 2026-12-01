@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { saveImageHostProfile } from "@/lib/imageHostSettings";
 import {
   canResolvePendingReferenceUploadsLocally,
   hasPendingReferenceUploads,
@@ -12,6 +13,12 @@ import { uploadRegistry } from "@/lib/uploadRegistry";
 describe("pendingReferenceUploads", () => {
   beforeEach(() => {
     uploadRegistry.clearAll();
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
   });
 
   it("backfills pending uploads in place while preserving remote urls and order", async () => {
@@ -51,6 +58,33 @@ describe("pendingReferenceUploads", () => {
         { placeholderUrl: "blob:http://localhost:5173/fail", uploadKey: "key-fail" }
       ])
     ).rejects.toThrow("网络超时");
+  });
+
+  it("recovers a live blob using the stored profile ID", async () => {
+    const profile = saveImageHostProfile({
+      name: "参考图专用", url: "https://imgbed.example.test", authCode: "", token: "test-token"
+    });
+    const blobUrl = "blob:http://localhost:5173/recover";
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(new Blob(["image"], { type: "image/png" })))
+      .mockResolvedValueOnce(Response.json([{ src: "/result.png" }]));
+
+    await expect(resolvePendingReferenceUrls([blobUrl], [{
+      placeholderUrl: blobUrl, uploadKey: "recover", imageHostProfileId: profile.id
+    }])).resolves.toEqual(["https://imgbed.example.test/result.png"]);
+    expect(fetchMock).toHaveBeenNthCalledWith(1, blobUrl);
+    expect(fetchMock).toHaveBeenNthCalledWith(2, "https://imgbed.example.test/upload",
+      expect.objectContaining({ headers: { Authorization: "Bearer test-token" } }));
+  });
+
+  it("does not fall back to a different host when the chosen upload profile was removed", async () => {
+    const blobUrl = "blob:http://localhost:5173/removed-profile";
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+
+    await expect(resolvePendingReferenceUrls([blobUrl], [{
+      placeholderUrl: blobUrl, uploadKey: "removed", imageHostProfileId: "removed-profile"
+    }])).rejects.toThrow("所选图床已移除");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("replaces the whole list for legacy key-only jobs", async () => {

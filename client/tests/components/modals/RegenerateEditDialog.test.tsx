@@ -3,6 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DrawJob, UploadedImage } from "@/types";
 import { MAX_NANO_BANANA_REFERENCE_IMAGES, NANO_BANANA_2_1_MODEL } from "@/lib/imageModels";
+import { BUILT_IN_IMAGE_HOST_ID, saveImageHostProfile } from "@/lib/imageHostSettings";
 import { REFERENCE_IMAGE_DRAG_TYPE, writeReferenceImageDrag } from "@/lib/referenceImageDrag";
 import { RegenerateEditDialog } from "@/components/modals/RegenerateEditDialog";
 import { UploadedImageLibrary } from "@/components/panels/UploadedImageLibrary";
@@ -57,6 +58,7 @@ describe("重绘弹窗拖拽引用上传素材", () => {
   beforeEach(() => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     vi.clearAllMocks();
+    localStorage.clear();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -64,6 +66,7 @@ describe("重绘弹窗拖拽引用上传素材", () => {
   afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
+    localStorage.clear();
   });
   const render = async (job = makeJob(), isSubmitting = false) => {
     await act(async () => root.render(<>
@@ -159,8 +162,27 @@ describe("重绘弹窗拖拽引用上传素材", () => {
     await render();
     const file = new File(["image"], "本地图片.png", { type: "image/png" });
     await drop(makeTransfer([file]));
-    expect(onUpload).toHaveBeenCalledExactlyOnceWith(file);
+    expect(onUpload).toHaveBeenCalledExactlyOnceWith(file, expect.objectContaining({ id: BUILT_IN_IMAGE_HOST_ID }));
     expect(dialog().querySelectorAll(".composer-attachments img")).toHaveLength(2);
+  });
+
+  it("重新编辑时把本地参考图上传到选中的图床", async () => {
+    const profile = saveImageHostProfile({
+      name: "重绘图床", url: "https://redraw.example.test", authCode: "test-code", token: ""
+    });
+    await render();
+    const trigger = dialog().querySelector<HTMLButtonElement>('button[aria-label="选择参考图上传图床"]')!;
+    await act(async () => {
+      trigger.focus();
+      trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+    });
+    const option = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')]
+      .find((item) => item.textContent?.includes(profile.name))!;
+    await act(async () => option.click());
+
+    const file = new File(["image"], "本地图片.png", { type: "image/png" });
+    await drop(makeTransfer([file]));
+    expect(onUpload).toHaveBeenCalledExactlyOnceWith(file, profile);
   });
 
   it("提交期间不允许添加素材，普通文本拖动不被图片处理器拦截", async () => {

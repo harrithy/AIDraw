@@ -16,10 +16,13 @@ import {
 } from "lucide-react";
 import { type ChangeEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { UploadedImage } from "../../types";
+import { useImageHostUploadSelection } from "../../hooks/useImageHostUploadSelection";
+import type { ImageHostSettings } from "../../lib/imageHostConfig";
 import { prefersReducedMotion } from "../../lib/motion";
 import { writeReferenceImageDrag } from "../../lib/referenceImageDrag";
 import { MediaPreview } from "../modals/MediaPreview";
 import { Button } from "../ui/button";
+import { ImageHostUploadSelect } from "../ui/ImageHostUploadSelect";
 import {
   Dialog,
   DialogContent,
@@ -38,7 +41,7 @@ export type GlobalAssetLibraryProps = {
   isLoading: boolean;
   onUseImage: (url: string) => void;
   onDeleteImage: (imageId: string) => Promise<void>;
-  onUploadImage?: (file: File) => Promise<UploadedImage>;
+  onUploadImage?: (file: File, imageHost?: ImageHostSettings) => Promise<UploadedImage>;
 };
 
 const dateLabelFormatter = new Intl.DateTimeFormat("zh-CN", {
@@ -82,8 +85,8 @@ export function GlobalAssetLibrary({
   onUploadImage
 }: GlobalAssetLibraryProps) {
   const popoverRef = useRef<HTMLDivElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const popoverId = useId();
+  const { profiles, selectedProfileId, setSelectedProfileId, selectedHost } = useImageHostUploadSelection();
 
   const [dateFilter, setDateFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -222,20 +225,21 @@ export function GlobalAssetLibrary({
   }, [filteredImages]);
 
   const handleUploadFiles = async (event: ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files || []);
+    const input = event.currentTarget;
+    const files = Array.from(input.files || []);
     if (files.length === 0 || !onUploadImage) return;
 
     try {
       setIsUploading(true);
       for (const file of files) {
-        await onUploadImage(file);
+        await onUploadImage(file, selectedHost);
       }
       showToast(`已成功上传 ${files.length} 个素材喵！🐾`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "上传失败");
     } finally {
       setIsUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
+      input.value = "";
     }
   };
 
@@ -296,22 +300,30 @@ export function GlobalAssetLibrary({
 
           <div className="global-asset-header-actions">
             {onUploadImage ? (
-              <label
-                className={`global-asset-upload-btn ${isUploading ? "is-uploading" : ""}`}
-                title="上传本地图片或视频到总素材库"
-              >
-                {isUploading ? <Loader2 size={13} className="spin" /> : <Upload size={13} />}
-                <span>{isUploading ? "上传中" : "上传素材"}</span>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*,video/*"
-                  multiple
+              <>
+                <ImageHostUploadSelect
+                  profiles={profiles}
+                  value={selectedProfileId}
+                  onChange={setSelectedProfileId}
+                  label="上传图床"
                   disabled={isUploading}
-                  className="sr-only"
-                  onChange={handleUploadFiles}
                 />
-              </label>
+                <label
+                  className={`global-asset-upload-btn ${isUploading ? "is-uploading" : ""}`}
+                  title="上传本地图片或视频到总素材库"
+                >
+                  {isUploading ? <Loader2 size={13} className="spin" /> : <Upload size={13} />}
+                  <span>{isUploading ? "上传中" : "上传素材"}</span>
+                  <input
+                    type="file"
+                    accept="image/*,video/*"
+                    multiple
+                    disabled={isUploading}
+                    className="sr-only"
+                    onChange={handleUploadFiles}
+                  />
+                </label>
+              </>
             ) : null}
           </div>
         </div>

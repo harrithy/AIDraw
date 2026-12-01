@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowRight, Cat, Check, ChevronDown, CircleHelp, Clock, Copy, Folder, Github, Image, Images, LayoutGrid, ListFilter, LocateFixed, Maximize2, Megaphone, Moon, MoreHorizontal, RefreshCw, Search, Settings, SlidersHorizontal, Sun, Trash2, X, ZoomIn, ZoomOut } from "lucide-react";
 import type { LayoutDirection } from "../../lib/canvas";
+import type { ImageHostSettings } from "../../lib/imageHostConfig";
 import { getJobOutputImages, getJobVisualKind } from "../../lib/jobImages";
 import { matchJobSearch, splitHighlight, type JobSearchMatch } from "../../lib/jobSearch";
 import type { DrawFolder, DrawJob, UploadedImage } from "../../types";
@@ -61,7 +62,7 @@ type CanvasToolbarProps = {
   /** 删除素材记录回调 */
   onDeleteImage?: (imageId: string) => Promise<void>;
   /** 直接上传新素材到素材库回调 */
-  onUploadImage?: (file: File) => Promise<UploadedImage>;
+  onUploadImage?: (file: File, imageHost?: ImageHostSettings) => Promise<UploadedImage>;
   /** 是否展示素材库入口（遵循偏好设置） */
   showAssetLibrary?: boolean;
   /** 渲染在工具栏最左端的自定义内容（如文件夹导入/导出按钮） */

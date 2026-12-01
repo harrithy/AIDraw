@@ -4,6 +4,7 @@ import { ArrowUpRight, BookOpen, ChevronDown, Image as ImageIcon, ImagePlus, Ima
 import { type ChangeEvent, type ClipboardEvent, type DragEvent, type FormEvent, type Ref, lazy, Suspense, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { ReferenceImageHostMenu } from "@/components/ui/ReferenceImageHostMenu";
 import { Message } from "@/components/ui/message";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from "@/components/ui/input-group";
@@ -12,6 +13,8 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { MediaPreview } from "@/components/modals/MediaPreview";
 import { PromptPolish } from "@/components/ui/prompt-polish";
+import { useImageHostUploadSelection } from "@/hooks/useImageHostUploadSelection";
+import type { ImageHostSettings } from "@/lib/imageHostConfig";
 import { DuomiCapabilityFields } from "./DuomiCapabilityFields";
 import {
   DUOMI_CATEGORY_LABELS,
@@ -102,6 +105,7 @@ type UploadResult = {
   originalName: string;
   uploadKey?: string;
   isPendingUpload?: boolean;
+  imageHostProfileId?: string;
 };
 
 type CreateJobPanelProps = {
@@ -118,7 +122,7 @@ type CreateJobPanelProps = {
   onCollapsedChange?: (collapsed: boolean) => void;
   usedImage?: string | null;
   onSubmit: (payload: CreateJobPayload) => Promise<void>;
-  onUploadImage: (file: File) => Promise<UploadResult>;
+  onUploadImage: (file: File, settings?: ImageHostSettings) => Promise<UploadResult>;
   onImageUsed?: () => void;
 };
 
@@ -344,6 +348,7 @@ export function CreateJobPanel({
   onImageUsed
 }: CreateJobPanelProps) {
   const panelRef = useRef<HTMLFormElement | null>(null);
+  const { profiles, selectedProfileId, setSelectedProfileId, selectedHost } = useImageHostUploadSelection();
   const [prompt, setPrompt] = useState("");
   const [count, setCount] = useState(1);
   const [sizeMode, setSizeMode] = useState<SizeMode>("auto");
@@ -625,7 +630,7 @@ export function CreateJobPanel({
       const previewUrl = URL.createObjectURL(file);
 
       const startUpload = () =>
-        onUploadImage(file).then((uploaded) => {
+        onUploadImage(file, selectedHost).then((uploaded) => {
           updateDraftUploadedImage(draftFolderId, uploadKey, uploaded.url);
           setInputImages((current) =>
             current.map((item) =>
@@ -651,7 +656,8 @@ export function CreateJobPanel({
         url: previewUrl,
         originalName: file.name || "参考图片",
         uploadKey,
-        isPendingUpload: true
+        isPendingUpload: true,
+        imageHostProfileId: selectedProfileId
       };
     });
 
@@ -858,7 +864,8 @@ export function CreateJobPanel({
       .filter((img) => img.uploadKey && !isRemoteImageUrl(img.url) && uploadRegistry.hasUpload(img.uploadKey))
       .map((img) => ({
         placeholderUrl: img.url,
-        uploadKey: img.uploadKey!
+        uploadKey: img.uploadKey!,
+        imageHostProfileId: img.imageHostProfileId
       }));
     const pendingUploadKeys = pendingUploads.map((item) => item.uploadKey);
 
@@ -912,6 +919,14 @@ export function CreateJobPanel({
       sound: isKlingVideo ? sound : undefined
     });
   };
+
+  const imageHostMenu = (
+    <ReferenceImageHostMenu
+      profiles={profiles}
+      value={selectedProfileId}
+      onChange={setSelectedProfileId}
+    />
+  );
 
   const imageAttachments = inputImages.length ? (
     <div className="composer-attachments mode-sensitive" aria-label="参考图片">
@@ -1316,12 +1331,15 @@ export function CreateJobPanel({
                 />
                 <InputGroupAddon align="block-end" className="composer-actions">
                   <div className="composer-secondary-actions">
-                    <Button type="button" variant="ghost" size="icon" className="composer-attach" asChild title="上传参考图片">
-                      <label>
-                        <input className="sr-only" type="file" accept="image/*" multiple onChange={uploadImage} />
-                        {isUploading ? <Loader2 className="spin" /> : <Plus />}
-                      </label>
-                    </Button>
+                    <div className="composer-attach-group">
+                      <Button type="button" variant="ghost" size="icon" className="composer-attach" asChild title="上传参考图片">
+                        <label>
+                          <input className="sr-only" type="file" accept="image/*" multiple onChange={uploadImage} />
+                          {isUploading ? <Loader2 className="spin" /> : <Plus />}
+                        </label>
+                      </Button>
+                      {imageHostMenu}
+                    </div>
                     <PromptPolish
                       text={prompt}
                       onPolished={handlePolishedPrompt}
@@ -1409,11 +1427,14 @@ export function CreateJobPanel({
       </div>
 
       <div className="reference-upload-group">
-        <label className={`upload-box${isDragActive ? " is-dragging" : ""}${inputImages.length > 0 ? " has-attachments" : ""}`}>
-          <input type="file" accept="image/*" multiple onChange={uploadImage} />
-          {isUploading ? <Loader2 className="spin" size={22} /> : <ImagePlus size={22} />}
-          {inputImages.length === 0 && <span>上传参考图片</span>}
-        </label>
+        <div className="reference-upload-tile">
+          <label className={`upload-box${isDragActive ? " is-dragging" : ""}${inputImages.length > 0 ? " has-attachments" : ""}`}>
+            <input type="file" accept="image/*" multiple onChange={uploadImage} />
+            {isUploading ? <Loader2 className="spin" size={22} /> : <ImagePlus size={22} />}
+            {inputImages.length === 0 && <span>上传参考图片</span>}
+          </label>
+          {imageHostMenu}
+        </div>
 
         {imageAttachments}
       </div>

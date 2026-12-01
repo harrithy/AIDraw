@@ -97,6 +97,46 @@
   width: 100%;
 }
 
+.reference-upload-tile {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.reference-host-trigger {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--panel-strong);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.reference-host-trigger:hover,
+.reference-host-trigger[data-state="open"] {
+  background: var(--subtle);
+  color: var(--ink);
+}
+
+.reference-host-trigger:focus-visible {
+  outline: 2px solid var(--green-dark);
+  outline-offset: 2px;
+}
+
+.reference-host-trigger:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.reference-upload-tile > .reference-host-trigger {
+  position: absolute;
+  inset: 3px 3px auto auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+
 .reference-upload-group .upload-box {
   width: 72px !important;
   height: 72px !important;

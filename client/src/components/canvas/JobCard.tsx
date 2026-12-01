@@ -7,7 +7,6 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Clock,
-  CloudUpload,
   Copy,
   Download,
   ImagePlus,
@@ -24,6 +23,7 @@ import { flushSync } from "react-dom";
 import type { JobCardSize } from "../../lib/canvas";
 import { downloadImage } from "../../lib/download";
 import { formatDate } from "../../lib/format";
+import type { ImageHostSettings } from "../../lib/imageHostConfig";
 import { isKlingVideoModel, isNanoBananaModel, isVideoModel, supportsNanoBananaImageSize } from "../../lib/imageModels";
 import { getJobOutputImages, getJobVisualKind } from "../../lib/jobImages";
 import { statusLabel } from "../../lib/jobLabels";
@@ -39,6 +39,7 @@ import {
 import type { DrawJob } from "../../types";
 import { MediaPreview } from "../modals/MediaPreview";
 import { Button } from "../ui/button";
+import { ImageHostUploadAction } from "../ui/ImageHostUploadAction";
 import {
   Dialog,
   DialogContent,
@@ -68,7 +69,7 @@ type JobCardProps = {
   onRetry: (jobId: string) => void;
   onEditRetry: (job: DrawJob) => void;
   onDelete?: (jobId: string) => void;
-  onUploadLatestMedia?: (jobId: string) => Promise<void>;
+  onUploadLatestMedia?: (jobId: string, settings?: ImageHostSettings) => Promise<void>;
   onUseImage?: (url: string) => void;
   cardPreferences: CardLayoutPreferences;
   /** 有展开内容或未结束的交互时，避免视口裁剪卸载卡片。 */
@@ -111,6 +112,7 @@ export const JobCard = memo(function JobCard({
   const cardRef = useRef<HTMLElement | null>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [retryMenuOpen, setRetryMenuOpen] = useState(false);
+  const [uploadMenuOpen, setUploadMenuOpen] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isUploadingLatest, setIsUploadingLatest] = useState(false);
@@ -122,7 +124,7 @@ export const JobCard = memo(function JobCard({
   const [versionsExpanded, setVersionsExpanded] = useState(false);
   const [renderHistory, setRenderHistory] = useState(false);
   const retainCard = versionsExpanded || renderHistory || attachmentsExpanded || resultPreviewOpen ||
-    retryMenuOpen || showDeleteConfirm || referencePreviewUrl !== null || isDownloading || isUploadingLatest ||
+    retryMenuOpen || uploadMenuOpen || showDeleteConfirm || referencePreviewUrl !== null || isDownloading || isUploadingLatest ||
     (toolsOpen && cardPreferences.toolbarBehavior !== "hover");
   useEffect(() => {
     onRetentionChange?.(job.id, retainCard);
@@ -222,7 +224,7 @@ export const JobCard = memo(function JobCard({
     ...(onDelete ? (["delete"] as CardActionId[]) : [])
   ]);
   const visibleActionOrder = getVisibleCardActionOrder(cardPreferences, availableActionIds);
-  const isToolbarExpanded = cardPreferences.toolbarBehavior === "always" || toolsOpen;
+  const isToolbarExpanded = cardPreferences.toolbarBehavior === "always" || toolsOpen || (uploadMenuOpen && visibleActionOrder.includes("upload"));
   /** 模型预计价格：视频按查表/按秒，图片按固定单价；无 sound 字段的旧 Kling 任务按关闭（off）计 */
   const jobPrice = getModelPrice(
     job.model,
@@ -339,12 +341,12 @@ export const JobCard = memo(function JobCard({
     }
   };
 
-  const handleUploadLatest = async () => {
+  const handleUploadLatest = async (settings?: ImageHostSettings) => {
     if (!currentImageUrl || !onUploadLatestMedia || isUploadingLatest) return;
 
     setIsUploadingLatest(true);
     try {
-      await onUploadLatestMedia(job.id);
+      await onUploadLatestMedia(job.id, settings);
       Message.success(`最新${mediaLabel}已上传到图床`);
     } catch (error) {
       Message.error(error instanceof Error ? error.message : `上传最新${mediaLabel}失败`);
@@ -556,15 +558,14 @@ export const JobCard = memo(function JobCard({
         );
       case "upload":
         return (
-          <button
+          <ImageHostUploadAction
             key={actionId}
-            type="button"
-            onClick={() => void handleUploadLatest()}
-            disabled={isUploadingLatest}
-            title={`上传最新${mediaLabel}到图床`}
-          >
-            {isUploadingLatest ? <Loader2 className="spin" size={15} /> : <CloudUpload size={15} />}
-          </button>
+            label={`上传最新${mediaLabel}到图床`}
+            busy={isUploadingLatest}
+            iconSize={15}
+            onUpload={(settings) => void handleUploadLatest(settings)}
+            onMenuOpenChange={setUploadMenuOpen}
+          />
         );
       case "useAsReference":
         return (

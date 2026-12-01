@@ -29,6 +29,7 @@ import { BOARD_PADDING, calculateLayoutPositions, getPositionedJobs, type Layout
 import { areJobSnapshotsEqual, getLatestOutputTime, isSameProviderSettings, isSameQueue } from "./lib/appSnapshots";
 import { getJobOutputImages } from "./lib/jobImages";
 import { getGeneratedImageStats } from "./lib/generatedImageStats";
+import type { ImageHostSettings } from "./lib/imageHostConfig";
 import type {
   CreateJobPayload,
   DrawFolder,
@@ -701,10 +702,10 @@ function App() {
    * 上传本地参考图片到图床并记录（若无激活文件夹，则保存到首个文件夹）。
    * @param file - 本地图片文件
    */
-  const uploadImage = async (file: File) => {
+  const uploadImage = async (file: File, settings?: ImageHostSettings) => {
     const targetFolderId = activeFolderId || folders[0]?.id;
     if (!targetFolderId) throw new Error("请先创建或选择一个文件夹");
-    const uploaded = await api.uploadImage(targetFolderId, file);
+    const uploaded = await api.uploadImage(targetFolderId, file, settings);
     if (activeFolderId && targetFolderId === activeFolderId) {
       setUploadedImages((current) => [uploaded, ...current.filter((image) => image.id !== uploaded.id)]);
     }
@@ -713,10 +714,10 @@ function App() {
   };
 
   /** 将任务的最新图片或视频上传到图床，并同步到素材库。 */
-  const uploadLatestJobMedia = useCallback(async (jobId: string) => {
+  const uploadLatestJobMedia = useCallback(async (jobId: string, settings?: ImageHostSettings) => {
     const folderId = jobsRef.current.find((job) => job.id === jobId)?.folderId;
     try {
-      const uploaded = await api.uploadLatestJobMedia(jobId);
+      const uploaded = await api.uploadLatestJobMedia(jobId, settings);
       if (folderId && activeFolderIdRef.current === folderId) {
         setUploadedImages((current) => [uploaded, ...current.filter((image) => image.id !== uploaded.id)]);
       }

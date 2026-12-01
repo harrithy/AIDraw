@@ -1,7 +1,9 @@
-import { CloudUpload, Copy, Loader2, PenLine, Play, RotateCcw, Trash2 } from "lucide-react";
+import { Copy, PenLine, Play, RotateCcw, Trash2 } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useRef, useState } from "react";
+import type { ImageHostSettings } from "../../lib/imageHostConfig";
 import type { DrawJob } from "../../types";
+import { ImageHostUploadAction } from "../ui/ImageHostUploadAction";
 import { Message } from "../ui/message";
 import { MediaPreview, type MediaPreviewProps } from "./MediaPreview";
 
@@ -10,7 +12,7 @@ export type JobPreviewOperations = {
   onRetry?: (jobId: string) => void;
   onEditRetry?: (job: DrawJob) => void;
   onDelete?: (jobId: string) => void;
-  onUploadLatestMedia?: (jobId: string) => Promise<void>;
+  onUploadLatestMedia?: (jobId: string, settings?: ImageHostSettings) => Promise<void>;
 };
 
 type Props = MediaPreviewProps & JobPreviewOperations & { job: DrawJob | null };
@@ -48,12 +50,13 @@ export function JobMediaPreview({ job, onRetry, onEditRetry, onDelete, onUploadL
     }
   };
 
-  const uploadLatest = async () => {
+  const uploadLatest = async (settings?: ImageHostSettings) => {
     if (!job || !onUploadLatestMedia || uploadInProgress.current) return;
     uploadInProgress.current = true;
     setUploading(true);
     try {
-      await onUploadLatestMedia(job.id);
+      if (settings) await onUploadLatestMedia(job.id, settings);
+      else await onUploadLatestMedia(job.id);
       Message.success("最新结果已上传到图床");
     } catch (error) {
       Message.error(error instanceof Error ? error.message : "上传最新结果失败");
@@ -84,9 +87,14 @@ export function JobMediaPreview({ job, onRetry, onEditRetry, onDelete, onUploadL
     ) : null}
     toolbarEnd={job && current ? <>
       <button type="button" className="image-preview-action" title={`复制${mediaLabel}链接`} aria-label={`复制${mediaLabel}链接`} onClick={() => void copyLink()}><Copy size={18} /></button>
-      {onUploadLatestMedia ? <button type="button" className="image-preview-action" title="上传最新结果到图床" aria-label="上传最新结果到图床" disabled={uploading} onClick={() => void uploadLatest()}>
-        {uploading ? <Loader2 className="spin" size={18} /> : <CloudUpload size={18} />}
-      </button> : null}
+      {onUploadLatestMedia ? (
+        <ImageHostUploadAction
+          className="image-preview-action"
+          label="上传最新结果到图床"
+          busy={uploading}
+          onUpload={(settings) => void uploadLatest(settings)}
+        />
+      ) : null}
       {onDelete ? <DropdownMenu.Root key={`delete-${job.id}`} modal={false}>
         <DropdownMenu.Trigger asChild>
           <button type="button" className="image-preview-action preview-delete-action" title="删除盒子" aria-label="删除盒子"><Trash2 size={18} /></button>

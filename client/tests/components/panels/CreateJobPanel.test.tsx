@@ -3,7 +3,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreateJobPanel } from "@/components/panels/CreateJobPanel";
 import { createCustomProviderTemplate } from "@/lib/customProviders";
+import { BUILT_IN_IMAGE_HOST_ID, getImageHostProfile, saveImageHostProfile } from "@/lib/imageHostSettings";
 import { writeReferenceImageDrag } from "@/lib/referenceImageDrag";
+import { uploadRegistry } from "@/lib/uploadRegistry";
 import { usePageImageDrop, type ImageDropTarget } from "@/hooks/usePageImageDrop";
 
 vi.mock("@gsap/react", () => ({ useGSAP: () => undefined }));
@@ -42,6 +44,7 @@ describe("CreateJobPanel 暂停多米能力", () => {
     act(() => root.unmount());
     container.remove();
     localStorage.clear();
+    uploadRegistry.clearAll();
   });
 
   it("拖到页面空白处会自动展开面板并上传，原输入框投放也只上传一次", async () => {
@@ -62,8 +65,8 @@ describe("CreateJobPanel 暂停多米能力", () => {
         expect(event.defaultPrevented).toBe(true);
       }
       expect(onUpload).toHaveBeenCalledTimes(2);
-      expect(onUpload).toHaveBeenNthCalledWith(1, file);
-      expect(onUpload).toHaveBeenNthCalledWith(2, file);
+      expect(onUpload).toHaveBeenNthCalledWith(1, file, expect.objectContaining({ id: BUILT_IN_IMAGE_HOST_ID }));
+      expect(onUpload).toHaveBeenNthCalledWith(2, file, expect.objectContaining({ id: BUILT_IN_IMAGE_HOST_ID }));
       expect(container.querySelector("form")).not.toBeNull();
       expect(container.querySelectorAll('.composer-attachments img[alt="本地图片.png"]')).toHaveLength(2);
       await act(async () => container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
@@ -71,6 +74,56 @@ describe("CreateJobPanel 暂停多米能力", () => {
     } finally {
       objectUrl.mockRestore();
     }
+  });
+
+  it("粘贴图片时使用指定图床，队列重试沿用本次上传目标", async () => {
+    const profile = saveImageHostProfile({
+      name: "参考图专用", url: "https://references.example.test", authCode: "", token: "test-token"
+    });
+    localStorage.setItem("aidraw-draft-imgbed-folder", JSON.stringify({ prompt: "厨房", model: "gpt-image-2" }));
+    let rejectUpload!: (reason: Error) => void;
+    const onUpload = vi.fn().mockReturnValueOnce(new Promise((_, reject) => { rejectUpload = reject; }))
+      .mockResolvedValueOnce({ url: "https://references.example.test/result.png", originalName: "本地图片.png" });
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    await act(async () => root.render(<CreateJobPanel activeFolderId="imgbed-folder" apiProviderId="duomi"
+      isSubmitting={false} variant="composer" onSubmit={onSubmit} onUploadImage={onUpload} />));
+
+    const openHostMenu = async () => {
+      const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="选择参考图上传图床"]')!;
+      await act(async () => {
+        trigger.focus();
+        trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+      });
+    };
+    const hostOption = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')]
+      .find((option) => option.textContent?.includes(name))!;
+    const builtInName = getImageHostProfile(BUILT_IN_IMAGE_HOST_ID)!.name;
+    await openHostMenu();
+    expect(hostOption(builtInName).getAttribute("aria-checked")).toBe("true");
+    await act(async () => hostOption(profile.name).click());
+
+    const file = new File(["image"], "本地图片.png", { type: "image/png" });
+    const paste = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(paste, "clipboardData", { value: { getData: () => "", items: [], files: [file] } });
+    await act(async () => container.querySelector("textarea")!.dispatchEvent(paste));
+    expect(paste.defaultPrevented).toBe(true);
+    expect(onUpload).toHaveBeenCalledExactlyOnceWith(file, profile);
+
+    await act(async () => container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    const [pending] = onSubmit.mock.calls[0][0].pendingUploads;
+    expect(pending).toEqual({
+      placeholderUrl: expect.stringMatching(/^blob:/), uploadKey: expect.any(String), imageHostProfileId: profile.id
+    });
+
+    await openHostMenu();
+    expect(hostOption(profile.name).getAttribute("aria-checked")).toBe("true");
+    await act(async () => hostOption(builtInName).click());
+    await act(async () => rejectUpload(new Error("网络中断")));
+    await act(async () => {
+      expect(uploadRegistry.retryFailedUpload(pending.uploadKey)).toBe(true);
+      await expect(uploadRegistry.waitForUpload(pending.uploadKey)).resolves.toBe("https://references.example.test/result.png");
+    });
+    expect(onUpload).toHaveBeenNthCalledWith(2, file, profile);
   });
 
   it.each(["gpt-image-2.6-flare", "gpt-image-2.6-sunburst"])(

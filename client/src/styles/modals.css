@@ -521,9 +521,66 @@
   margin-top: 8px;
 }
 
+.image-host-settings,
 .image-host-settings-form {
   display: grid;
   gap: 12px;
+}
+
+.image-host-settings-list {
+  display: grid;
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.image-host-settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--subtle);
+}
+
+.image-host-settings-label {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  font-size: calc(13px + var(--ui-font-size-offset, 2px));
+  overflow-wrap: anywhere;
+}
+
+.image-host-settings-label > span,
+.image-host-settings-active {
+  color: var(--muted-foreground);
+  font-size: calc(11px + var(--ui-font-size-offset, 2px));
+}
+
+.image-host-settings-active {
+  color: var(--green);
+  font-weight: 700;
+}
+
+.image-host-settings-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.image-host-settings-row-actions button {
+  min-height: 30px;
+}
+
+.image-host-add {
+  justify-self: start;
 }
 
 .image-host-settings-hint,

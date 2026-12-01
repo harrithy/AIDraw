@@ -1,5 +1,6 @@
 import type { PendingUploadItem } from "../types";
 import { uploadMediaToHost } from "./imageHost";
+import { getImageHostProfile, getImageHostSettings } from "./imageHostSettings";
 import { uploadRegistry } from "./uploadRegistry";
 
 /**
@@ -23,11 +24,17 @@ export const isRemoteReferenceUrl = (url: string): boolean => {
  */
 const tryRecoverBlobUpload = async (
   placeholderUrl: string,
-  uploadKey: string
+  uploadKey: string,
+  imageHostProfileId?: string
 ): Promise<string | null> => {
   if (!placeholderUrl.startsWith("blob:") || typeof fetch !== "function") {
     return null;
   }
+  const imageHost = imageHostProfileId === undefined
+    ? getImageHostSettings()
+    : getImageHostProfile(imageHostProfileId);
+  if (!imageHost) throw new Error("所选图床已移除，请重新添加参考图");
+
   try {
     const response = await fetch(placeholderUrl);
     if (!response.ok) return null;
@@ -35,8 +42,9 @@ const tryRecoverBlobUpload = async (
     if (!blob || blob.size === 0) return null;
     const ext = blob.type.split("/")[1]?.split(";")[0] || "png";
     const file = new File([blob], `reference.${ext}`, { type: blob.type || "image/png" });
-    const uploadPromise = uploadMediaToHost(file);
-    uploadRegistry.registerUpload(uploadKey, uploadPromise, () => uploadMediaToHost(file));
+    const startUpload = () => uploadMediaToHost(file, imageHost);
+    const uploadPromise = startUpload();
+    uploadRegistry.registerUpload(uploadKey, uploadPromise, startUpload);
     return await uploadPromise;
   } catch {
     return null;
@@ -74,7 +82,7 @@ export const resolvePendingReferenceUrls = async (
         uploadMap.set(item.placeholderUrl, item.placeholderUrl);
         continue;
       }
-      const recoveredUrl = await tryRecoverBlobUpload(item.placeholderUrl, item.uploadKey);
+      const recoveredUrl = await tryRecoverBlobUpload(item.placeholderUrl, item.uploadKey, item.imageHostProfileId);
       if (recoveredUrl) {
         uploadMap.set(item.placeholderUrl, recoveredUrl);
         continue;

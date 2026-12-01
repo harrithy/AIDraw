@@ -162,6 +162,17 @@
 .preview-download-item-icon { flex-shrink: 0; margin-left: auto; color: var(--muted); }
 .preview-task-menu { width: min(270px, calc(100vw - 24px)); }
 .preview-task-menu .preview-download-menu-item { font-size: 12px; }
+.image-host-upload-menu-name { min-width: 0; overflow-wrap: anywhere; }
+.image-host-upload-menu small { flex-shrink: 0; margin-inline-start: auto; color: var(--muted); }
+.reference-host-menu { width: min(226px, calc(100vw - 24px)); }
+.reference-host-menu .preview-download-menu-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 14px;
+  min-height: 32px;
+  font-size: calc(12px + var(--ui-font-size-offset));
+}
+.reference-host-menu .preview-download-menu-item > span:first-child { overflow-wrap: anywhere; }
+.reference-host-menu .preview-download-menu-item[data-state="checked"] { color: var(--green-dark); }
 .preview-delete-description { padding: 0 8px 8px; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .media-viewer-panel .preview-delete-action { color: #e69b96; }
 .preview-download-menu-item.is-destructive { color: var(--red); }

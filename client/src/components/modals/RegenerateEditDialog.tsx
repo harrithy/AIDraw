@@ -14,10 +14,13 @@ import {
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { ReferenceImageHostMenu } from "@/components/ui/ReferenceImageHostMenu";
 import { Input } from "@/components/ui/input";
 import { Message } from "@/components/ui/message";
 import { PromptPolish } from "@/components/ui/prompt-polish";
 import { Textarea } from "@/components/ui/textarea";
+import { useImageHostUploadSelection } from "@/hooks/useImageHostUploadSelection";
+import type { ImageHostSettings } from "@/lib/imageHostConfig";
 import { hasReferenceImageDrag, readReferenceImageDrag } from "../../lib/referenceImageDrag";
 import { syncJobReferenceUploads } from "../../lib/pendingReferenceUploads";
 import type { ImageDropTarget } from "../../hooks/usePageImageDrop";
@@ -122,7 +125,7 @@ type RegenerateEditDialogProps = {
   job: DrawJob | null;
   isSubmitting: boolean;
   onClose: () => void;
-  onUploadImage: (file: File) => Promise<UploadResult>;
+  onUploadImage: (file: File, settings?: ImageHostSettings) => Promise<UploadResult>;
   onConfirm: (jobId: string, edits: RegenerateEdits) => Promise<void>;
   usedImage?: string | null;
   onImageUsed?: () => void;
@@ -241,6 +244,7 @@ export function RegenerateEditDialog({
   usedImage,
   onImageUsed
 }: RegenerateEditDialogProps) {
+  const { profiles, selectedProfileId, setSelectedProfileId, selectedHost } = useImageHostUploadSelection();
   const [prompt, setPrompt] = useState("");
   const [sizeMode, setSizeMode] = useState<SizeMode>("auto");
   const [customWidth, setCustomWidth] = useState("1024");
@@ -355,7 +359,7 @@ export function RegenerateEditDialog({
 
     try {
       setIsUploading(true);
-      const uploaded = await Promise.all(filesToUpload.map((file) => onUploadImage(file)));
+      const uploaded = await Promise.all(filesToUpload.map((file) => onUploadImage(file, selectedHost)));
       setInputImages((current) => [...current, ...uploaded]);
     } catch (error) {
       Message.error(error instanceof Error ? error.message : "图片添加失败");
@@ -407,7 +411,7 @@ export function RegenerateEditDialog({
   useEffect(() => {
     if (!open) return;
     const cycleEditingFocus = (event: KeyboardEvent) => {
-      if (event.key !== "Tab" || event.defaultPrevented || document.querySelector(".media-preview-panel, [role='listbox'], [data-slot='dialog-content']:not(.regenerate-edit-dialog)")) return;
+      if (event.key !== "Tab" || event.defaultPrevented || document.querySelector(".media-preview-panel, [role='listbox'], .reference-host-menu, [data-slot='dialog-content']:not(.regenerate-edit-dialog)")) return;
       const controls = Array.from(document.querySelectorAll<HTMLElement>(
         ".regenerate-edit-dialog button, .regenerate-edit-dialog input, .regenerate-edit-dialog textarea, .is-reference-source button, .is-reference-source input"
       )).filter((element) => !element.matches(":disabled, [tabindex='-1']") && element.getClientRects().length > 0);
@@ -725,11 +729,19 @@ export function RegenerateEditDialog({
           </Field>
 
           <div className={`reference-upload-group${isDragActive ? " is-dragging" : ""}`} aria-label="参考图拖放区域">
-            <label className={`upload-box${isDragActive ? " is-dragging" : ""}${inputImages.length > 0 ? " has-attachments" : ""}`}>
-              <input type="file" accept="image/*" multiple onChange={uploadImage} />
-              {isUploading ? <Loader2 className="spin" size={20} /> : <ImagePlus size={20} />}
-              {inputImages.length === 0 && <span>上传参考图片</span>}
-            </label>
+            <div className="reference-upload-tile">
+              <label className={`upload-box${isDragActive ? " is-dragging" : ""}${inputImages.length > 0 ? " has-attachments" : ""}`}>
+                <input type="file" accept="image/*" multiple onChange={uploadImage} />
+                {isUploading ? <Loader2 className="spin" size={20} /> : <ImagePlus size={20} />}
+                {inputImages.length === 0 && <span>上传参考图片</span>}
+              </label>
+              <ReferenceImageHostMenu
+                profiles={profiles}
+                value={selectedProfileId}
+                onChange={setSelectedProfileId}
+                disabled={isUploading || isSubmitting}
+              />
+            </div>
 
             {inputImages.length > 0 ? (
               <div className="composer-attachments" aria-label="参考图片">

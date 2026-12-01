@@ -3,7 +3,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ApiSettingsPanel } from "@/components/panels/ApiSettingsPanel";
 import { DEFAULT_IMAGE_HOST_URL } from "@/lib/imageHostConfig";
-import { getImageHostSettings, saveImageHostSettings } from "@/lib/imageHostSettings";
+import { getImageHostProfiles, getImageHostSettings } from "@/lib/imageHostSettings";
 import type { ImageProviderSettings } from "@/types";
 
 const mockSettings: ImageProviderSettings = {
@@ -24,6 +24,7 @@ describe("ApiSettingsPanel component", () => {
   let root: Root;
 
   beforeEach(() => {
+    window.localStorage.clear();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -34,10 +35,11 @@ describe("ApiSettingsPanel component", () => {
       root.unmount();
     });
     container.remove();
+    window.localStorage.clear();
     vi.unstubAllGlobals();
   });
 
-  it("saves a custom image host and restores the built-in host from the settings tab", () => {
+  it("manages multiple image hosts and switches the default independently of the drawing provider", () => {
     const onSave = vi.fn();
     const selectTab = (name: string) => {
       const tab = [...container.querySelectorAll<HTMLButtonElement>("[role=tab]")].find((button) => button.textContent === name);
@@ -48,36 +50,40 @@ describe("ApiSettingsPanel component", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     };
 
-    try {
-      saveImageHostSettings({ url: "", authCode: "", token: "" });
-      act(() => root.render(<ApiSettingsPanel settings={mockSettings} onSave={onSave} />));
-      selectTab("图床");
-      const form = container.querySelector<HTMLFormElement>('form[aria-label="图床设置"]')!;
-      const urlInput = form.querySelector<HTMLInputElement>('input[type="url"]')!;
-      expect(urlInput.value).toBe(DEFAULT_IMAGE_HOST_URL);
-
+    const button = (name: string) => [...container.querySelectorAll<HTMLButtonElement>("button")]
+      .find((item) => (item.getAttribute("aria-label") ?? item.textContent) === name)!;
+    const addHost = (name: string, url: string, authCode = "") => {
+      act(() => button("添加图床").click());
+      const form = container.querySelector<HTMLFormElement>('form[aria-label="添加图床"]')!;
       act(() => {
-        setInputValue(urlInput, "https://imgbed.example.com/");
-        setInputValue(form.querySelector<HTMLInputElement>('input[type="password"]')!, "example-code");
+        setInputValue(form.querySelector<HTMLInputElement>('input[type="text"]')!, name);
+        setInputValue(form.querySelector<HTMLInputElement>('input[type="url"]')!, url);
+        setInputValue(form.querySelector<HTMLInputElement>('input[type="password"]')!, authCode);
       });
       act(() => form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
-      expect(getImageHostSettings()).toEqual({
-        url: "https://imgbed.example.com",
-        authCode: "example-code",
-        token: ""
-      });
-      expect(form.querySelector('[role="status"]')?.textContent).toBe("图床设置已保存。");
+      expect(container.querySelector('.image-host-settings [role="status"]')?.textContent).toBe("图床已保存。");
+    };
 
-      selectTab("内置供应商");
-      selectTab("图床");
-      expect(container.querySelector<HTMLInputElement>('input[type="url"]')?.value).toBe("https://imgbed.example.com");
-      const reset = [...container.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "恢复默认");
-      act(() => reset!.click());
-      expect(getImageHostSettings()).toEqual({ url: DEFAULT_IMAGE_HOST_URL, authCode: "", token: "" });
-      expect(onSave).not.toHaveBeenCalled();
-    } finally {
-      saveImageHostSettings({ url: "", authCode: "", token: "" });
-    }
+    act(() => root.render(<ApiSettingsPanel settings={mockSettings} onSave={onSave} />));
+    selectTab("图床");
+    addHost("工作图库", "https://imgbed.example.com/", "example-code");
+    addHost("备用图库", "https://backup.example.com/uploads");
+    expect(getImageHostSettings().url).toBe(DEFAULT_IMAGE_HOST_URL);
+
+    act(() => button("将工作图库设为默认").click());
+    expect(getImageHostSettings()).toEqual({
+      url: "https://imgbed.example.com",
+      authCode: "example-code",
+      token: ""
+    });
+    selectTab("内置供应商");
+    selectTab("图床");
+    act(() => button("编辑备用图库").click());
+    expect(container.querySelector<HTMLInputElement>('input[type="url"]')?.value).toBe("https://backup.example.com/uploads");
+    act(() => button("将内置图床设为默认").click());
+    expect(getImageHostSettings().url).toBe(DEFAULT_IMAGE_HOST_URL);
+    expect(getImageHostProfiles().profiles).toHaveLength(3);
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it("renders saved credentials list with badges and active marker", () => {

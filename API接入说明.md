@@ -39,7 +39,7 @@ NANO-BANANA 默认选择 `gemini-3-pro-image-preview`。接口文档右侧显示
 - NANO-BANANA 文生图调用 `POST /api/gemini/nano-banana`。
 - NANO-BANANA 图生图调用 `POST /api/gemini/nano-banana-edit`，参考图使用 `image_urls`，最多 10 张。
 - NANO-BANANA 创建接口返回 `data.task_id`，项目轮询 `GET /api/gemini/nano-banana/{id}`，成功后读取 `data.data.images[0].url`。
-- 上传或粘贴本地参考图时，默认调用同源代理 `POST /image-upload/upload`，由 Vite/Vercel 转发到 `https://image.harrio.xyz/upload`。在 **API 接口设置 → 图床** 保存自定义地址后，浏览器直接向该 HTTPS 接口上传 `multipart/form-data` 的 `file` 字段。上传成功后使用图床返回的公网 URL。
+- 选择内置图床时，上传或粘贴本地参考图会调用同源代理 `POST /image-upload/upload`，由 Vite/Vercel 转发到 `https://image.harrio.xyz/upload`。在 **接口设置 → 图床** 可保存多个自定义地址并设置默认图床。上传前选择自定义图床时，浏览器直接向对应的 HTTPS 接口上传 `multipart/form-data` 的 `file` 字段。上传成功后使用图床返回的公网 URL。
 - 创建栏的 Size 会作为请求体 `size` 发送，默认值为 `auto`；选择自定义时会发送实际的 `宽x高`。
 - 创建接口只返回任务 `id`，项目会继续轮询 `GET /v1/tasks/{id}`。
 - 任务成功后，项目读取 `data.images[0].url` 作为画布图片地址。

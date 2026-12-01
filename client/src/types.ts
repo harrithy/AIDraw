@@ -44,6 +44,7 @@ export type RemoteTaskTerminalResult =
 export type PendingUploadItem = {
   placeholderUrl: string;
   uploadKey: string;
+  imageHostProfileId?: string;
 };
 
 /**
