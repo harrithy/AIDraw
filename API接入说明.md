@@ -14,7 +14,7 @@
 
 请求通过 `/api/provider-request` 同源函数转发，兼容未开放 CORS 的中转。该函数限制请求/响应大小，校验公开 HTTP(S) 地址并拒绝重定向。静态托管平台需要提供等价函数。配置和凭据保存在当前浏览器 IndexedDB；文件夹备份不包含中转凭据。
 
-当前项目已接入多米 API 的 `gpt-image-2` 与 NANO-BANANA 异步图片生成流程。
+多米的创作面板支持 GPT Image、NANO-BANANA 图片模型，以及 GROK、可灵视频模型。
 
 ## 使用方式
 
@@ -25,7 +25,7 @@
 
 保存后，新建绘图任务会直接使用新的 URL 和 Key，不需要重启服务。具体模型在创建栏的“模型”下拉框中选择：
 
-- ChatGPT：`gpt-image-2`
+- GPT Image：`gpt-image-2`、`gpt-image-2.5-flare`、`gpt-image-2.5-sunburst`、`gpt-image-2.6-flare`、`gpt-image-2.6-sunburst`
 - NANO-BANANA：`gemini-3-pro-image-preview`、`gemini-2.5-flash-image`、`gemini-3.1-flash-image-preview`、`gemini-3.1-flash-lite-image-preview`、`gemini-nano-banana-2.1`
 
 NANO-BANANA 默认选择 `gemini-3-pro-image-preview`。接口文档右侧显示的 `nano-banana-pro`、`nano-banana`、`nano-banana-2` 是模型说明名称，不作为下拉选项发送。
@@ -35,18 +35,28 @@ NANO-BANANA 默认选择 `gemini-3-pro-image-preview`。接口文档右侧显示
 ## 当前行为
 
 - 未配置 API Key 时，绘图任务继续使用本地模拟图，方便开发测试。
-- 配置 API Key 后，`gpt-image-2` 的文生图和带参考图任务会调用 `POST /v1/images/generations`。
+- GPT Image 文生图和带参考图任务均调用 `POST /v1/images/generations?async=true`，再用返回的任务 ID 查询 `GET /v1/tasks/{id}`。[创建接口](https://s.apifox.cn/b924931e-29c0-4127-b025-d68c90285060/api-192667743) · [查询接口](https://s.apifox.cn/b924931e-29c0-4127-b025-d68c90285060/api-447345474)
+- GROK 视频调用 `POST /v1/videos/generations` 和 `GET /v1/videos/tasks/{id}`，最多可传 7 张参考图。[创建接口](https://s.apifox.cn/b924931e-29c0-4127-b025-d68c90285060/api-427255838)
 - NANO-BANANA 文生图调用 `POST /api/gemini/nano-banana`。
 - NANO-BANANA 图生图调用 `POST /api/gemini/nano-banana-edit`，参考图使用 `image_urls`，最多 10 张。
 - NANO-BANANA 创建接口返回 `data.task_id`，项目轮询 `GET /api/gemini/nano-banana/{id}`，成功后读取 `data.data.images[0].url`。
 - 选择内置图床时，上传或粘贴本地参考图会调用同源代理 `POST /image-upload/upload`，由 Vite/Vercel 转发到 `https://image.harrio.xyz/upload`。在 **接口设置 → 图床** 可保存多个自定义地址并设置默认图床。上传前选择自定义图床时，浏览器直接向对应的 HTTPS 接口上传 `multipart/form-data` 的 `file` 字段。上传成功后使用图床返回的公网 URL。
 - 创建栏的 Size 会作为请求体 `size` 发送，默认值为 `auto`；选择自定义时会发送实际的 `宽x高`。
-- 创建接口只返回任务 `id`，项目会继续轮询 `GET /v1/tasks/{id}`。
-- 任务成功后，项目读取 `data.images[0].url` 作为画布图片地址。
+- GPT Image 任务完成后，从 `data.images` 读取图片地址。
 - 真实接口请求单次超时时间为 60 秒，异步任务总等待时间为 30 分钟。
 - 已完成或失败的任务可以在图片卡片上点击重新绘制按钮再次加入队列。
 
-## 创建任务请求
+## 多米参考价格（2026-12-02 核对）
+
+| 模型 | 单价 | 官方依据 |
+| --- | --- | --- |
+| GPT Image 2 | ¥0.10/张 | [11 月调价公告](https://duomiapi.com/blog/top/212.html) |
+| GPT Image 2.5、2.6 的 Flare 和 Sunburst | ¥0.12/张 | [11 月调价公告](https://duomiapi.com/blog/top/212.html) |
+| grok-video / grok-video-1.5 | 720p 分别为 ¥0.06/秒、¥0.10/秒 | [视频模型价目表](https://duomiapi.com/doc/98) |
+
+GPT Image 的新价格自 2026-11-28 23:59 起生效，生成图片的 CDN 链接最长有效 3 天。需要长期保留图片时，请在到期前下载或转存。[多米调价公告](https://duomiapi.com/blog/top/212.html)
+
+## GPT Image 创建任务请求
 
 项目会发送：
 

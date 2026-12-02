@@ -1,10 +1,18 @@
-import type { DrawJob } from "../../types";
+import type { DrawJob, GeneratedAsset } from "../../types";
 import { isGrokVideoModel } from "../imageModels";
 import type { CreatedProviderTask, ImageModelProvider, ProviderTaskResult, StoredSettings } from "./types";
 
 const DUOMI_API_PREFIX = "/v1";
 const DEFAULT_MODEL = "gpt-image-2";
 const REQUEST_TIMEOUT_MS = 60 * 1000;
+
+type DuomiMedia = { url?: string; file_name?: string };
+
+const toMediaAssets = (items: DuomiMedia[], kind: "image" | "video"): GeneratedAsset[] =>
+  items.flatMap((item) => {
+    const url = typeof item?.url === "string" ? item.url.trim() : "";
+    return url ? [{ kind, url, name: item.file_name }] : [];
+  });
 
 const normalizeQuality = (value: DrawJob["thinking"]) => {
   if (value === "low" || value === "medium" || value === "high") return value;
@@ -69,7 +77,7 @@ const fetchJson = async <T>(url: string, init: RequestInit, context: string) => 
 /**
  * 多米 API 绘图与视频提供者。
  * 对接 OpenAI Images 兼容接口及 GROK 视频生成接口。
- * - 图片：POST /v1/images/generations，GET /v1/tasks/{id} 轮询。
+ * - 图片：POST /v1/images/generations?async=true，GET /v1/tasks/{id} 轮询。
  * - 视频：POST /v1/videos/generations，GET /v1/videos/tasks/{id} 轮询。
  */
 export class DuomiProvider implements ImageModelProvider {
@@ -88,6 +96,7 @@ export class DuomiProvider implements ImageModelProvider {
     const isVideo = isGrokVideoModel(job.model);
 
     if (isVideo) {
+      if (inputImages.length > 7) throw new Error("GROK 视频最多支持 7 张参考图");
       const aspectRatio = job.size && job.size.includes(":") ? job.size : "16:9";
       const requestBody: Record<string, unknown> = {
         model: job.model,
@@ -146,7 +155,7 @@ export class DuomiProvider implements ImageModelProvider {
       taskId?: string;
       data?: { id?: string; task_id?: string; taskId?: string };
     }>(
-      this.getDuomiEndpoint(settings, "/images/generations"),
+      this.getDuomiEndpoint(settings, "/images/generations?async=true"),
       {
         method: "POST",
         headers: {
@@ -176,8 +185,8 @@ export class DuomiProvider implements ImageModelProvider {
       id?: string;
       state?: string;
       data?: {
-        images?: Array<{ url?: string; file_name?: string }>;
-        videos?: Array<{ url?: string; file_name?: string }>;
+        images?: DuomiMedia[];
+        videos?: DuomiMedia[];
         description?: string;
       };
       error?: { message?: string };
@@ -194,11 +203,12 @@ export class DuomiProvider implements ImageModelProvider {
     );
 
     if (payload?.state === "succeeded") {
-      const videoUrl = payload?.data?.videos?.find((v) => typeof v.url === "string" && v.url.trim())?.url;
-      const imageUrl = payload?.data?.images?.find((img) => typeof img.url === "string" && img.url.trim())?.url;
-      const mediaUrl = videoUrl || imageUrl;
-      if (!mediaUrl) throw new Error("多米API任务已完成，但未返回结果视频/图片地址");
-      return { state: "succeeded", imageUrl: mediaUrl };
+      const assets = [
+        ...toMediaAssets(payload.data?.videos ?? [], "video"),
+        ...toMediaAssets(payload.data?.images ?? [], "image")
+      ];
+      if (!assets.length) throw new Error("多米API任务已完成，但未返回结果视频/图片地址");
+      return { state: "succeeded", imageUrl: assets[0].url, assets };
     }
     if (payload?.state === "error") {
       return { state: "error", errorMessage: getErrorMessage(payload, `多米API任务失败：${taskId}`) };

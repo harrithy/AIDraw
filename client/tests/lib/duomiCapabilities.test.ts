@@ -21,9 +21,19 @@ describe("多米能力注册表", () => {
   });
 
   it("保留停用和开发中能力的风险状态", () => {
+    expect(getDuomiCapability("video.pix.generate")?.status).toBe("disabled");
     expect(getDuomiCapability("image.kling.try-on")?.status).toBe("disabled");
     expect(isDuomiCapabilitySubmittable(getDuomiCapability("image.kling.try-on")!)).toBe(false);
     expect(getDuomiCapability("video.seedance.generate")?.status).toBe("developing");
+  });
+
+  it("显示 GPT Image 与 GROK 的现行费率及视频参数", () => {
+    expect(getDuomiCapability("image.gpt-image-2")?.priceLabel).toBe("¥0.10 - ¥0.12/张");
+    const grok = getDuomiCapability("video.grok.generate");
+    expect(grok?.priceLabel).toBe("¥0.06 - ¥0.10/秒");
+    expect(grok?.fields.find((field) => field.key === "image_urls")?.max).toBe(7);
+    const veoQuality = getDuomiCapability("video.veo.generate")?.fields.find((field) => field.key === "quality");
+    expect(veoQuality?.options?.map((option) => option.value)).toEqual(["720p", "1080p"]);
   });
 
   it("每项能力均有来源、价格、创建协议和认证配置", () => {
@@ -181,14 +191,18 @@ describe("多米能力注册表", () => {
     ]);
   });
 
-  it("修正 SORA 时长与 GPT 尺寸枚举、PIX 音色列表", () => {
-    const soraDuration = getDuomiCapability("video.sora.generate")?.fields.find(
-      (field) => field.key === "duration"
-    );
+  it("停止提交 Sora 新任务，保留历史任务的时长和查询协议", () => {
+    const sora = getDuomiCapability("video.sora.generate")!;
+    expect(isDuomiCapabilitySubmittable(sora)).toBe(false);
+    expect(sora.priceLabel).toBe("已停用");
+    expect(sora.query).toMatchObject({ method: "GET", path: "/v1/videos/tasks/{task_id}" });
+    const soraDuration = sora.fields.find((field) => field.key === "duration");
     expect(soraDuration?.type).toBe("select");
     expect(soraDuration?.options?.map((option) => option.value)).toEqual([4, 8, 10, 12, 15, 25]);
     expect(soraDuration?.defaultValue).toBe(4);
+  });
 
+  it("修正 GPT 尺寸枚举和 PIX 音色列表", () => {
     const gptSize = getDuomiCapability("image.gpt-image-2")?.fields.find((field) => field.key === "size");
     expect(gptSize?.type).toBe("select");
     expect(gptSize?.defaultValue).toBe("auto");

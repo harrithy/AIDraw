@@ -27,10 +27,42 @@ export const READ_RELEASES_STORAGE_KEY = "aidraw-read-releases-list";
  */
 export const INITIAL_RELEASES: ReleaseNote[] = [
   {
+    version: "v2.0.5",
+    title: "多米接口与价格更新，上传时可选图床",
+    date: "2026-12-02",
+    badge: "✨ 最新版本",
+    summary: "创作和重绘面板已同步多米的图片与视频估价。配置多个图床后，可在上传时选择目标。",
+    items: [
+      {
+        category: "improvement",
+        title: "GPT Image 按张估价，图片链接最长保留 3 天",
+        description: "多米自 11 月 28 日 23:59 起调整价格。GPT Image 2 为 ¥0.10/张，2.5 和 2.6 的 Flare、Sunburst 均为 ¥0.12/张。应用通过异步接口提交并查询结果。需要长期保存的图片，请在链接到期前下载。",
+        tag: "图片生成"
+      },
+      {
+        category: "improvement",
+        title: "GROK 视频按所选时长估价",
+        description: "720p 下，grok-video 为 ¥0.06/秒，grok-video-1.5 为 ¥0.10/秒。选择 10 秒时，两款模型的预计费用分别为 ¥0.60 和 ¥1.00。",
+        tag: "视频生成"
+      },
+      {
+        category: "fix",
+        title: "更新视频接口的可用选项",
+        description: "VEO 3.1 提供 720p 和 1080p。多米已下架 PIX 和 Sora，应用关闭了这两项能力的新任务提交，并保留历史任务的查询入口。",
+        tag: "接口"
+      },
+      {
+        category: "feature",
+        title: "在上传按钮旁切换图床",
+        description: "在「接口设置 → 图床」保存多个地址后，可为参考图、素材和生成结果选择上传目标。上传参考图时，点上传按钮旁的小箭头即可切换。",
+        tag: "图床"
+      }
+    ]
+  },
+  {
     version: "v2.0.4",
     title: "支持自定义上传图床",
     date: "2026-12-01",
-    badge: "✨ 最新版本",
     summary:
       "上传本地参考图、导入素材或将生成结果保存到素材库时，可以使用自己配置的图床。",
     items: [

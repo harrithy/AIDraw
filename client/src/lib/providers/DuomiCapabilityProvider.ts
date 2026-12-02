@@ -1,5 +1,5 @@
 import type { DrawJob, GeneratedAsset } from "../../types";
-import { getDuomiCapability } from "../duomiCapabilities";
+import { getDuomiCapability, isDuomiCapabilitySubmittable } from "../duomiCapabilities";
 import type { CreatedProviderTask, ImageModelProvider, ProviderTaskResult, StoredSettings } from "./types";
 
 const DEFAULT_BASE_URL = "https://duomiapi.com";
@@ -280,6 +280,7 @@ export class DuomiCapabilityProvider implements ImageModelProvider {
     const capability = capabilityJob.capabilityId ? getDuomiCapability(capabilityJob.capabilityId) : undefined;
     if (!capability) throw new Error(`未找到多米能力：${capabilityJob.capabilityId || "未指定 capabilityId"}`);
 
+    if (!isDuomiCapabilitySubmittable(capability)) throw new Error(`${capability.name}当前不可提交`);
     const values = { ...(capabilityJob.capabilityParams || {}) };
     fillJobDefaults(capabilityJob, capability, values);
     Object.assign(values, capability.fixedParams || {});

@@ -142,7 +142,7 @@ describe("GPT Image 2.6 任务执行", () => {
       expect(providerId).toBe("duomi");
       const created = await provider.createTask(job, settings);
       const [requestUrl, init] = fetchMock.mock.calls[0];
-      expect(String(requestUrl)).toBe("https://duomiapi.com/v1/images/generations");
+      expect(String(requestUrl)).toBe("https://duomiapi.com/v1/images/generations?async=true");
       expect(init?.method).toBe("POST");
       expect(new Headers(init?.headers).get("Authorization")).toBe(settings.apiKey);
       expect(JSON.parse(String(init?.body))).toEqual({
@@ -158,7 +158,11 @@ describe("GPT Image 2.6 任务执行", () => {
 
       const result = await provider.queryTask(created.taskId, { ...job, queryUrl: created.queryUrl }, settings);
       expect(fetchMock.mock.calls[1][0]).toBe(created.queryUrl);
-      expect(result).toEqual({ state: "succeeded", imageUrl: "https://example.com/result.png" });
+      expect(result).toEqual({
+        state: "succeeded",
+        imageUrl: "https://example.com/result.png",
+        assets: [{ kind: "image", url: "https://example.com/result.png" }]
+      });
     }
   );
 });

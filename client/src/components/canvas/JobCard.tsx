@@ -229,8 +229,9 @@ export const JobCard = memo(function JobCard({
   const jobPrice = getModelPrice(
     job.model,
     job.thinking === "high" ? "pro" : "std",
-    job.duration ?? 5,
-    job.sound ?? "off"
+    job.duration ?? (isKlingVideoModel(job.model) ? 5 : 10),
+    job.sound ?? "off",
+    job.provider ?? job.credentialProviderId
   );
   const jobPriceLabel = jobPrice === null ? "价格未知" : `约${formatModelPrice(jobPrice)}`;
   const klingSoundLabel = job.sound === "on" ? "有声" : job.sound === "off" ? "无声" : null;

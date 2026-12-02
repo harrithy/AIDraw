@@ -18,7 +18,6 @@ import {
   Play,
   Radio,
   Sparkles,
-  Terminal,
   Video,
   Wrench,
   Zap
@@ -34,6 +33,38 @@ import {
 
 type DocTab = "quickstart" | "examples" | "images" | "videos" | "audio" | "pricing";
 type CodeLang = "curl" | "javascript" | "python";
+
+const gptImageExamples: Record<CodeLang, string> = {
+  javascript: `const headers = { Authorization: "YOUR_API_KEY", "Content-Type": "application/json" };
+const submit = await fetch("https://duomiapi.com/v1/images/generations?async=true", {
+  method: "POST", headers,
+  body: JSON.stringify({ model: "gpt-image-2", prompt: "雨后的森林" })
+});
+if (!submit.ok) throw new Error(await submit.text());
+const { id } = await submit.json();
+
+// 稍后用同一个 id 查询。state 为 succeeded 时，data.images 包含图片地址。
+const result = await fetch("https://duomiapi.com/v1/tasks/" + encodeURIComponent(id), { headers });
+console.log(await result.json());`,
+  curl: `curl "https://duomiapi.com/v1/images/generations?async=true" \\
+  -H "Authorization: YOUR_API_KEY" -H "Content-Type: application/json" \\
+  -d '{"model":"gpt-image-2","prompt":"雨后的森林"}'
+
+# 将 TASK_ID 替换为创建接口返回的 id，再查询进度和结果
+curl "https://duomiapi.com/v1/tasks/TASK_ID" -H "Authorization: YOUR_API_KEY"`,
+  python: `import requests
+
+headers = {"Authorization": "YOUR_API_KEY"}
+submit = requests.post("https://duomiapi.com/v1/images/generations?async=true",
+                       headers=headers, json={"model": "gpt-image-2", "prompt": "雨后的森林"})
+submit.raise_for_status()
+task_id = submit.json()["id"]
+
+# 稍后用同一个 id 查询生成进度
+result = requests.get(f"https://duomiapi.com/v1/tasks/{task_id}", headers=headers)
+result.raise_for_status()
+print(result.json())`
+};
 
 type DuomiApiDocDialogProps = {
   open: boolean;
@@ -110,7 +141,7 @@ export function DuomiApiDocDialog({ open, onOpenChange }: DuomiApiDocDialogProps
               onClick={() => setActiveTab("images")}
             >
               <ImageIcon size={16} />
-              <span>图像系列 (MJ / Nano)</span>
+              <span>图像系列</span>
             </button>
             <button
               type="button"
@@ -118,7 +149,7 @@ export function DuomiApiDocDialog({ open, onOpenChange }: DuomiApiDocDialogProps
               onClick={() => setActiveTab("videos")}
             >
               <Video size={16} />
-              <span>视频系列 (Kling / Seed)</span>
+              <span>视频系列</span>
             </button>
             <button
               type="button"
@@ -149,7 +180,7 @@ export function DuomiApiDocDialog({ open, onOpenChange }: DuomiApiDocDialogProps
                     平台简介与异步工作机制
                   </h3>
                   <p className="text-xs leading-relaxed text-[var(--muted)]">
-                    多米 API 采用统一的<strong>「异步任务派发 + 轮询查询 / Webhook 回调」</strong>架构。绝大部分高负荷生成任务（如 Midjourney 混图、可灵视频、Suno 音乐）在提交后会立即返回任务 ID (<code className="px-1 py-0.5 rounded bg-[var(--hover)] font-mono text-[var(--ink)]">taskId</code>)，后台分布式集群生成完毕后回调或供前端轮询。
+                    GPT Image 和 GROK 会先返回任务 ID。应用用这个 ID 查询对应的图片或视频接口，直至生成完成或收到错误。
                   </p>
                 </section>
 
@@ -157,43 +188,43 @@ export function DuomiApiDocDialog({ open, onOpenChange }: DuomiApiDocDialogProps
                   <div className="flex items-center justify-between">
                     <h4 className="text-sm font-semibold text-[var(--ink)] flex items-center gap-1.5">
                       <Code2 size={16} className="text-[var(--green)]" />
-                      鉴权请求头格式 (Authorization)
+                      GPT Image 和 GROK 的鉴权请求头
                     </h4>
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      onClick={() => copyToClipboard('Authorization: Bearer YOUR_API_KEY\nContent-Type: application/json', 'auth-header')}
+                      onClick={() => copyToClipboard('Authorization: YOUR_API_KEY\nContent-Type: application/json', 'auth-header')}
                       title="复制代码"
                     >
                       {copiedCode === "auth-header" ? <Check size={14} className="text-[var(--green)]" /> : <Copy size={14} />}
                     </Button>
                   </div>
                   <pre className="p-3 rounded-lg bg-[var(--card-bg)] border border-[var(--line)] font-mono text-xs text-[var(--ink)] overflow-x-auto">
-                    <code>Authorization: Bearer YOUR_API_KEY{"\n"}Content-Type: application/json</code>
+                    <code>Authorization: YOUR_API_KEY{"\n"}Content-Type: application/json</code>
                   </pre>
                   <div className="text-xs text-[var(--muted)] space-y-1">
-                    <p>• <strong>Base URL</strong>：默认为系统配置中的 API 网关（如 <code className="text-[var(--green)] font-mono">https://api.duomi.ai</code>）。</p>
+                    <p>• <strong>Base URL</strong>：默认为系统配置中的 API 网关（如 <code className="text-[var(--green)] font-mono">https://duomiapi.com</code>）。</p>
                     <p>• <strong>API Key</strong>：请在主界面右上角「设置」中填入多米平台密钥，本系统会自动安全保存并在请求时注入。</p>
                   </div>
                 </section>
 
                 <section className="space-y-2">
-                  <h4 className="text-sm font-semibold text-[var(--ink)]">标准任务生成生命周期</h4>
+                  <h4 className="text-sm font-semibold text-[var(--ink)]">GPT Image 和 GROK 的任务状态</h4>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                     <div className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--panel-strong)] text-center">
-                      <span className="font-semibold text-amber-600 block mb-0.5">NOT_START</span>
+                      <span className="font-semibold text-amber-600 block mb-0.5">pending</span>
                       <span className="text-[var(--muted)] text-[length:calc(11px+var(--ui-font-size-offset))]">任务排队中</span>
                     </div>
                     <div className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--panel-strong)] text-center">
-                      <span className="font-semibold text-blue-600 block mb-0.5">IN_PROGRESS</span>
+                      <span className="font-semibold text-blue-600 block mb-0.5">running</span>
                       <span className="text-[var(--muted)] text-[length:calc(11px+var(--ui-font-size-offset))]">AI 正在生成中</span>
                     </div>
                     <div className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--panel-strong)] text-center">
-                      <span className="font-semibold text-emerald-600 block mb-0.5">SUCCESS</span>
+                      <span className="font-semibold text-emerald-600 block mb-0.5">succeeded</span>
                       <span className="text-[var(--muted)] text-[length:calc(11px+var(--ui-font-size-offset))]">已完成并产出结果</span>
                     </div>
                     <div className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--panel-strong)] text-center">
-                      <span className="font-semibold text-rose-600 block mb-0.5">FAILURE</span>
+                      <span className="font-semibold text-rose-600 block mb-0.5">error</span>
                       <span className="text-[var(--muted)] text-[length:calc(11px+var(--ui-font-size-offset))]">失败 (含错误原因)</span>
                     </div>
                   </div>
@@ -235,30 +266,19 @@ export function DuomiApiDocDialog({ open, onOpenChange }: DuomiApiDocDialogProps
                   </div>
                 </div>
 
-                {/* 案例 1: Midjourney 混图 (Blend) */}
+                {/* 案例 1: GPT Image 异步生图 */}
                 <div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--subtle)] space-y-3">
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <div className="flex items-center gap-2">
                       <span className="px-2 py-0.5 rounded bg-[var(--green)] text-white text-xs font-bold">示例 1</span>
-                      <h4 className="font-bold text-sm text-[var(--ink)]">Midjourney 混图 (Blend) 多图融合</h4>
+                      <h4 className="font-bold text-sm text-[var(--ink)]">GPT Image 异步生图</h4>
                     </div>
-                    <span className="text-xs text-[var(--green)] font-bold">约 ¥0.18/次</span>
+                    <span className="text-xs text-[var(--green)] font-bold">GPT Image 2 · ¥0.10/张</span>
                   </div>
 
-                  {/* UI 操作流程步骤条 */}
-                  <div className="p-3 rounded-lg bg-[var(--panel-strong)] border border-[var(--line)] text-xs space-y-2">
-                    <div className="font-semibold text-[var(--ink)] flex items-center gap-1.5">
-                      <Terminal size={14} className="text-[var(--green)]" />
-                      <span>画布界面操作流程：</span>
-                    </div>
-                    <ol className="list-decimal list-inside space-y-1 text-[var(--muted)] leading-relaxed pl-1">
-                      <li>在底部控制台选择<strong>「多米能力」</strong> ➔ 一级分类切换至<strong>「图像」</strong>；</li>
-                      <li>在能力下拉列表选择<strong>「Midjourney 混图」</strong>；</li>
-                      <li>在「Base64 图片」区域直接<strong>点击上传 2~5 张参考图</strong>（系统自动异步转为 Base64 数组，无需手动粘贴）；</li>
-                      <li>选择画面比例为 <code className="font-mono text-[var(--ink)]">SQUARE (1:1)</code> 或 <code className="font-mono text-[var(--ink)]">PORTRAIT (2:3)</code>；</li>
-                      <li>点击<strong>「加入队列」</strong>，画布将自动创建图片盒子并实时监听生成状态。</li>
-                    </ol>
-                  </div>
+                  <p className="text-xs text-[var(--muted)]">
+                    在创作面板选择 GPT Image 模型并输入提示词。加入队列后，应用会用任务 ID 查询进度，直至生成完成。
+                  </p>
 
                   {/* 代码调用示例 */}
                   <div className="space-y-1.5">
@@ -267,120 +287,15 @@ export function DuomiApiDocDialog({ open, onOpenChange }: DuomiApiDocDialogProps
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        onClick={() => {
-                          const code =
-                            activeLang === "javascript"
-                              ? `// 1. 提交混图任务
-const res = await fetch("https://api.duomi.ai/api/v1/mj/blend", {
-  method: "POST",
-  headers: {
-    "Authorization": "Bearer YOUR_API_KEY",
-    "Content-Type": "application/json"
-  },
-  body: JSON.stringify({
-    base64Array: [
-      "data:image/jpeg;base64,...(图1 Base64)...",
-      "data:image/jpeg;base64,...(图2 Base64)..."
-    ],
-    dimensions: "SQUARE",
-    notifyHook: "https://your-domain.com/webhook"
-  })
-});
-const { taskId } = await res.json();
-
-// 2. 轮询查询任务进度
-const queryRes = await fetch(\`https://api.duomi.ai/api/v1/task/\${taskId}\`, {
-  headers: { "Authorization": "Bearer YOUR_API_KEY" }
-});
-const task = await queryRes.json();
-console.log(task.status, task.result?.images);`
-                              : activeLang === "curl"
-                              ? `curl -X POST "https://api.duomi.ai/api/v1/mj/blend" \\
-  -H "Authorization: Bearer YOUR_API_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "base64Array": ["data:image/jpeg;base64,AAA...", "data:image/jpeg;base64,BBB..."],
-    "dimensions": "SQUARE"
-  }'`
-                              : `import requests
-
-# 1. 提交任务
-url = "https://api.duomi.ai/api/v1/mj/blend"
-headers = {
-    "Authorization": "Bearer YOUR_API_KEY",
-    "Content-Type": "application/json"
-}
-payload = {
-    "base64Array": ["data:image/jpeg;base64,AAA...", "data:image/jpeg;base64,BBB..."],
-    "dimensions": "SQUARE"
-}
-response = requests.post(url, json=payload, headers=headers)
-task_id = response.json().get("taskId")
-
-# 2. 查询状态
-query_url = f"https://api.duomi.ai/api/v1/task/{task_id}"
-task_status = requests.get(query_url, headers=headers).json()
-print("任务状态:", task_status["status"])`;
-                          copyToClipboard(code, "example-mj-blend");
-                        }}
+                        onClick={() => copyToClipboard(gptImageExamples[activeLang], "example-gpt")}
                         title="复制代码"
                       >
-                        {copiedCode === "example-mj-blend" ? <Check size={14} className="text-[var(--green)]" /> : <Copy size={14} />}
+                        {copiedCode === "example-gpt" ? <Check size={14} className="text-[var(--green)]" /> : <Copy size={14} />}
                       </Button>
                     </div>
 
                     <pre className="p-3 rounded-lg bg-[var(--card-bg)] border border-[var(--line)] font-mono text-[length:calc(11px+var(--ui-font-size-offset))] text-[var(--ink)] overflow-x-auto leading-relaxed">
-                      {activeLang === "javascript" && (
-                        <code>{`// 1. 提交混图任务
-const res = await fetch("https://api.duomi.ai/api/v1/mj/blend", {
-  method: "POST",
-  headers: {
-    "Authorization": "Bearer YOUR_API_KEY",
-    "Content-Type": "application/json"
-  },
-  body: JSON.stringify({
-    base64Array: [
-      "data:image/jpeg;base64,...(图1 Base64)...",
-      "data:image/jpeg;base64,...(图2 Base64)..."
-    ],
-    dimensions: "SQUARE",
-    notifyHook: "https://your-domain.com/webhook"
-  })
-});
-const { taskId } = await res.json();
-
-// 2. 轮询查询任务进度
-const queryRes = await fetch(\`https://api.duomi.ai/api/v1/task/\${taskId}\`, {
-  headers: { "Authorization": "Bearer YOUR_API_KEY" }
-});
-const task = await queryRes.json();
-console.log(task.status, task.result?.images);`}</code>
-                      )}
-                      {activeLang === "curl" && (
-                        <code>{`curl -X POST "https://api.duomi.ai/api/v1/mj/blend" \\
-  -H "Authorization: Bearer YOUR_API_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "base64Array": ["data:image/jpeg;base64,AAA...", "data:image/jpeg;base64,BBB..."],
-    "dimensions": "SQUARE"
-  }'`}</code>
-                      )}
-                      {activeLang === "python" && (
-                        <code>{`import requests
-
-url = "https://api.duomi.ai/api/v1/mj/blend"
-headers = {
-    "Authorization": "Bearer YOUR_API_KEY",
-    "Content-Type": "application/json"
-}
-payload = {
-    "base64Array": ["data:image/jpeg;base64,AAA...", "data:image/jpeg;base64,BBB..."],
-    "dimensions": "SQUARE"
-}
-response = requests.post(url, json=payload, headers=headers)
-task_id = response.json().get("taskId")
-print("已提交任务 ID:", task_id)`}</code>
-                      )}
+                      <code>{gptImageExamples[activeLang]}</code>
                     </pre>
                   </div>
                 </div>
@@ -400,7 +315,7 @@ print("已提交任务 ID:", task_id)`}</code>
                   </div>
 
                   <pre className="p-3 rounded-lg bg-[var(--card-bg)] border border-[var(--line)] font-mono text-[length:calc(11px+var(--ui-font-size-offset))] text-[var(--ink)] overflow-x-auto leading-relaxed">
-                    <code>{`POST /api/v1/kling/video/create
+                    <code>{`POST /api/video/kling/v1/videos/image2video
 {
   "model_name": "kling-v1.5",
   "image": "https://images.unsplash.com/photo-1543852786-1cf6624b9987",
@@ -448,6 +363,13 @@ Whispering code inside a neon dream`}
 
                 <div className="space-y-3">
                   <div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--subtle)] space-y-2">
+                    <h4 className="font-bold text-sm text-[var(--ink)]">GPT Image</h4>
+                    <p className="text-xs text-[var(--muted)]">
+                      GPT Image 2 为 ¥0.10/张，2.5 和 2.6 的 Flare、Sunburst 为 ¥0.12/张。生成图片的链接最长有效 3 天，需要长期保存时请及时下载或转存。
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--subtle)] space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-sm text-[var(--ink)]">Midjourney 混图 (Blend)</span>
                       <span className="text-xs px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 font-bold">约 ¥0.18/次</span>
@@ -458,14 +380,14 @@ Whispering code inside a neon dream`}
                     <ul className="text-xs space-y-1 text-[var(--ink)] list-disc list-inside">
                       <li><strong>base64Array</strong>：支持选择本地图片文件直接自动转为 Base64 数组，无需手动编码。</li>
                       <li><strong>dimensions</strong>：比例支持 <code className="text-xs font-mono">PORTRAIT (2:3)</code>、<code className="text-xs font-mono">SQUARE (1:1)</code>、<code className="text-xs font-mono">LANDSCAPE (3:2)</code>。</li>
-                      <li><strong>notifyHook</strong>：可选的回调 Webhook 地址。</li>
+                      <li><strong>callback_url</strong>：可选的回调 Webhook 地址。</li>
                     </ul>
                   </div>
 
                   <div className="p-4 rounded-xl border border-[var(--line)] bg-[var(--subtle)] space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-sm text-[var(--ink)]">Nano-Banana 极速文生图 / 图生图</span>
-                      <span className="text-xs px-2 py-0.5 rounded bg-blue-500/10 text-blue-600 font-bold">约 ¥0.05/次</span>
+                      <span className="text-xs px-2 py-0.5 rounded bg-blue-500/10 text-blue-600 font-bold">¥0.05–0.15/张</span>
                     </div>
                     <p className="text-xs text-[var(--muted)]">
                       高吞吐、极速出图模型，支持指定长宽比（1:1, 16:9, 9:16, 4:3, 3:4）与高清分辨率选项。
@@ -512,9 +434,9 @@ Whispering code inside a neon dream`}
                   </div>
 
                   <div className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--subtle)] space-y-1.5">
-                    <div className="font-bold text-[var(--ink)]">Pix 特效与人声驱动</div>
+                    <div className="font-bold text-[var(--ink)]">GROK 视频（720p）</div>
                     <p className="text-[var(--muted)] leading-relaxed">
-                      多达数十种预设特效模版与人声驱动，支持快速合成趣味特效短视频。
+                      grok-video 为 ¥0.06/秒，grok-video-1.5 为 ¥0.10/秒。支持最多 7 张参考图。
                     </p>
                   </div>
                 </div>

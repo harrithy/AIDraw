@@ -116,6 +116,18 @@ describe("多米通用 Provider 协议", () => {
 });
 
 describe("多米通用 Provider 请求", () => {
+  it("PIX 下架后拒绝新建，历史任务仍通过原接口查询", async () => {
+    vi.stubGlobal("fetch", fetchMock);
+    const provider = new DuomiCapabilityProvider();
+    const job = makeJob("video.pix.generate", {});
+    await expect(provider.createTask(job, settings)).rejects.toThrow("PIX 视频生成当前不可提交");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValue(jsonResponse({ status: 1 }));
+    expect(await provider.queryTask("old-pix-task", job, settings)).toMatchObject({ state: "running" });
+    expect(fetchMock.mock.calls[0][0]).toBe("https://duomiapi.com/api/video/pix/feed?task_id=old-pix-task");
+  });
+
   it("MJ Blend 使用 key Header 和文档中的 base64Array Body", async () => {
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockResolvedValue(jsonResponse({ data: { task_id: "task-1" } }));

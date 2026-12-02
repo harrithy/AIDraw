@@ -43,7 +43,6 @@ import {
 } from "@/components/ui/select";
 import {
   GPT_IMAGE_MODEL,
-  GROK_VIDEO_MODEL_1_5,
   MAX_NANO_BANANA_REFERENCE_IMAGES,
   getImageModelGroups,
   isGptImageVipModel,
@@ -78,23 +77,9 @@ const klingVideoDurationOptions: Array<{ label: string; value: number }> = [
   { label: "10 秒", value: 10 }
 ];
 
-const grokVideo15DurationOptions: Array<{ label: string; value: number }> = [
-  { label: "6 秒 (¥0.30)", value: 6 },
-  { label: "10 秒 (¥0.50 - 默认)", value: 10 },
-  { label: "15 秒 (¥0.75)", value: 15 }
-];
-
-const grokVideoBaseDurationOptions: Array<{ label: string; value: number }> = [
-  { label: "6 秒 (¥0.24)", value: 6 },
-  { label: "10 秒 (¥0.40 - 默认)", value: 10 },
-  { label: "15 秒 (¥0.60)", value: 15 },
-  { label: "20 秒 (¥0.80)", value: 20 },
-  { label: "25 秒 (¥1.00)", value: 25 },
-  { label: "30 秒 (¥1.20)", value: 30 }
-];
 import { getCustomSizeError, getCustomSizeSuggestion } from "../../lib/customImageSize";
 import { type KlingSound } from "../../lib/klingPricing";
-import { formatModelPrice, getModelPrice } from "../../lib/modelPricing";
+import { formatModelPrice, getGrokVideoDurationOptions, getModelPrice } from "../../lib/modelPricing";
 import type { ApiProviderId, DrawJob, DrawSize, NanoImageSize, PresetDrawSize } from "../../types";
 import type { ThinkingValue } from "../../types/ui";
 
@@ -285,12 +270,10 @@ export function RegenerateEditDialog({
 
   const currentVideoDurationOptions = custom ? [5, 10, 15, 20, 30].map((value) => ({ label: value + " 秒", value })) : isKlingVideo
     ? klingVideoDurationOptions
-    : model === GROK_VIDEO_MODEL_1_5
-      ? grokVideo15DurationOptions
-      : grokVideoBaseDurationOptions;
+    : getGrokVideoDurationOptions(model);
 
   /** 模型预计价格：Kling/GROK 视频按查表或按秒，图片模型按固定单价；无价格时返回 null */
-  const modelPrice = custom ? null : getModelPrice(model, thinking === "high" ? "pro" : "std", videoDuration, sound);
+  const modelPrice = getModelPrice(model, thinking === "high" ? "pro" : "std", videoDuration, sound, custom ? "custom" : apiProviderId);
 
   // 打开或切换到另一个任务时，用该任务的当前参数预填表单
   useEffect(() => {
