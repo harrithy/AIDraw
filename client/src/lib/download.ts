@@ -1,3 +1,6 @@
+import { getLocalImagePreview } from "./localImagePreview";
+import { readLocalImage } from "./localImages";
+
 /**
  * 根据 Content-Type 推断文件扩展名
  * 从 response blob 的 MIME 类型反推后缀
@@ -10,6 +13,7 @@ const contentTypeToExtension = (contentType: string, mediaKind: "image" | "video
   if (contentType.includes("png")) return "png";
   if (contentType.includes("webp")) return "webp";
   if (contentType.includes("gif")) return "gif";
+  if (contentType.includes("avif")) return "avif";
   return mediaKind === "video" ? "mp4" : "png";
 };
 
@@ -61,8 +65,7 @@ const triggerDownload = (href: string, fileName: string, openInNewTab = false) =
 
 /**
  * 下载 AI 生成的图片到本地
- * 先从远端 fetch 图片的 blob，再根据 MIME 类型确定扩展名，最后触发下载
- * 如果 fetch 失败（可能跨域），则退化为直接打开图片链接
+ * 优先读取本地副本。无副本时沿用远程下载，失败时退回浏览器默认下载。
  * @param imageUrl - 图片的远程 URL
  * @param prompt - 原始提示词（用作文件名的一部分）
  */
@@ -75,10 +78,12 @@ export const downloadImage = async (
   const fallbackName = `${baseName}.${getExtensionFromUrl(imageUrl, mediaKind)}`;
 
   try {
-    const response = await fetch(imageUrl);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-    const blob = await response.blob();
+    let blob = mediaKind === "image" ? await readLocalImage(imageUrl).catch(() => undefined) : undefined;
+    if (!blob) {
+      const response = await fetch(imageUrl);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      blob = await response.blob();
+    }
     const extension = contentTypeToExtension(blob.type, mediaKind);
     const objectUrl = URL.createObjectURL(blob);
     triggerDownload(objectUrl, `${baseName}.${extension}`);
@@ -87,4 +92,41 @@ export const downloadImage = async (
     // 跨域图片可能不允许转为 blob，失败时退回浏览器默认下载或新标签打开。
     triggerDownload(imageUrl, fallbackName, true);
   }
+};
+
+/** 在用户点击时先创建标签页，再在标签页内显示本地图片。 */
+export const openImageInNewTab = async (imageUrl: string, name: string) => {
+  const tab = window.open("about:blank", "_blank");
+  if (!tab) return;
+  tab.opener = null;
+  const preview = tab.document;
+
+  const localImage = await readLocalImage(imageUrl)
+    .then((blob) => blob ? getLocalImagePreview(blob) : undefined)
+    .catch(() => undefined);
+  if (tab.closed) return;
+
+  if (!localImage) {
+    if (!/^https?:\/\//i.test(imageUrl)) {
+      tab.close();
+      return;
+    }
+    const link = preview.createElement("a");
+    link.href = imageUrl;
+    link.rel = "noreferrer";
+    preview.body.append(link);
+    link.click();
+    return;
+  }
+
+  const previewWindow = preview.defaultView;
+  if (!previewWindow) return;
+  const objectUrl = previewWindow.URL.createObjectURL(localImage);
+  previewWindow.addEventListener("pagehide", () => previewWindow.URL.revokeObjectURL(objectUrl), { once: true });
+  preview.title = name;
+  const image = preview.createElement("img");
+  image.alt = name;
+  image.src = objectUrl;
+  image.style.maxWidth = "100%";
+  preview.body.append(image);
 };

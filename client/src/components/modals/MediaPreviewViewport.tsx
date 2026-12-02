@@ -24,7 +24,17 @@ export function PreviewMediaView({ media, hidden = false, thumbnail = false, onI
   return media.kind === "video" ? (
     <video src={media.url} aria-label={media.alt} controls={!thumbnail && !hidden} autoPlay={!thumbnail && !hidden}
       loop muted playsInline preload="metadata" />
-  ) : <RetryingImage key={media.url} src={media.url} alt={media.alt} loading="eager" onLoad={onImageLoad} draggable={false} />;
+  ) : (
+    <RetryingImage
+      key={media.url}
+      src={media.url}
+      alt={media.alt}
+      loading="eager"
+      onLoad={onImageLoad}
+      cacheOnLoad={!thumbnail && !hidden}
+      draggable={false}
+    />
+  );
 }
 
 type Props = {

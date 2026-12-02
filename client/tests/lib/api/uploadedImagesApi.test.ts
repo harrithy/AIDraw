@@ -100,23 +100,28 @@ describe("uploadedImagesApi", () => {
     expect(results[1].id).toBe("img-1");
   });
 
-  it("keeps the default server transfer and its metadata", async () => {
-    vi.mocked(ensureJob).mockResolvedValue(completedJob);
+  it("内置图床仍通过服务端转存视频并保存元数据", async () => {
+    const videoJob: DrawJob = {
+      ...completedJob,
+      outputImageUrl: "https://provider.example/result.mp4",
+      outputKind: "video"
+    };
+    vi.mocked(ensureJob).mockResolvedValue(videoJob);
     vi.mocked(getImageHostSettings).mockReturnValue({ url: DEFAULT_IMAGE_HOST_URL, authCode: "", token: "" });
     const media = {
-      url: "https://image.harrio.xyz/file/result.png",
-      originalName: "aidraw-job-1.png",
-      mimeType: "image/png",
+      url: "https://image.harrio.xyz/file/result.mp4",
+      originalName: "aidraw-job-1.mp4",
+      mimeType: "video/mp4",
       byteSize: 1024
     };
     vi.mocked(uploadMediaUrlToHost).mockResolvedValue(media);
 
-    const uploaded = await uploadedImagesApi.uploadLatestJobMedia(completedJob.id);
+    const uploaded = await uploadedImagesApi.uploadLatestJobMedia(videoJob.id);
 
-    expect(uploadMediaUrlToHost).toHaveBeenCalledWith(completedJob.outputImageUrl, completedJob.id, "image");
+    expect(uploadMediaUrlToHost).toHaveBeenCalledWith(videoJob.outputImageUrl, videoJob.id, "video");
     expect(createFileFromMediaUrl).not.toHaveBeenCalled();
     expect(uploadMediaToHost).not.toHaveBeenCalled();
-    expect(uploaded).toMatchObject({ folderId: completedJob.folderId, ...media });
+    expect(uploaded).toMatchObject({ folderId: videoJob.folderId, ...media });
     expect(addUploadedImage).toHaveBeenCalledWith(uploaded);
   });
 
@@ -146,27 +151,22 @@ describe("uploadedImagesApi", () => {
     expect(addUploadedImage).toHaveBeenCalledWith(uploaded);
   });
 
-  it("uses the explicitly chosen built-in host even when the default is a custom host", async () => {
+  it("显式选择内置图床时仍在浏览器上传生成图片以保留本地字节", async () => {
+    const builtInHost = { url: DEFAULT_IMAGE_HOST_URL, authCode: "", token: "" };
+    const file = new File(["image-data"], "aidraw-job-1.png", { type: "image/png" });
+    const hostedUrl = "https://image.harrio.xyz/file/result.png";
     vi.mocked(ensureJob).mockResolvedValue(completedJob);
     vi.mocked(getImageHostSettings).mockReturnValue({ url: "https://images.example/upload", authCode: "code", token: "" });
-    const media = {
-      url: "https://image.harrio.xyz/file/result.png",
-      originalName: "aidraw-job-1.png",
-      mimeType: "image/png",
-      byteSize: 1024
-    };
-    vi.mocked(uploadMediaUrlToHost).mockResolvedValue(media);
+    vi.mocked(createFileFromMediaUrl).mockResolvedValue(file);
+    vi.mocked(uploadMediaToHost).mockResolvedValue(hostedUrl);
 
-    const uploaded = await uploadedImagesApi.uploadLatestJobMedia(completedJob.id, {
-      url: DEFAULT_IMAGE_HOST_URL,
-      authCode: "",
-      token: ""
-    });
+    const uploaded = await uploadedImagesApi.uploadLatestJobMedia(completedJob.id, builtInHost);
 
-    expect(uploadMediaUrlToHost).toHaveBeenCalledWith(completedJob.outputImageUrl, completedJob.id, "image");
+    expect(uploadMediaUrlToHost).not.toHaveBeenCalled();
     expect(getImageHostSettings).not.toHaveBeenCalled();
-    expect(createFileFromMediaUrl).not.toHaveBeenCalled();
-    expect(uploaded.url).toBe(media.url);
+    expect(createFileFromMediaUrl).toHaveBeenCalledWith(completedJob.outputImageUrl, completedJob.id, "image");
+    expect(uploadMediaToHost).toHaveBeenCalledWith(file, builtInHost);
+    expect(uploaded.url).toBe(hostedUrl);
   });
 
   it("does not save a record or fall back when the custom host rejects an upload", async () => {

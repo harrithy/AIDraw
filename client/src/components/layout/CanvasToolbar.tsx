@@ -7,6 +7,7 @@ import { getJobOutputImages, getJobVisualKind } from "../../lib/jobImages";
 import { matchJobSearch, splitHighlight, type JobSearchMatch } from "../../lib/jobSearch";
 import type { DrawFolder, DrawJob, UploadedImage } from "../../types";
 import { GlobalAssetLibrary } from "../panels/GlobalAssetLibrary";
+import { LocalImage } from "../ui/LocalImage";
 
 /** CanvasToolbar 组件的 Props 类型 */
 type CanvasToolbarProps = {
@@ -355,7 +356,7 @@ export function CanvasToolbar({
                           return getJobVisualKind(job, resultUrl) === "video" ? (
                             <video src={resultUrl} muted playsInline preload="metadata" aria-label="视频结果" />
                           ) : (
-                            <img src={resultUrl} alt="图片结果" />
+                            <LocalImage src={resultUrl} alt="图片结果" />
                           );
                         })()}
                       </div>

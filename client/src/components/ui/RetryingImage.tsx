@@ -1,5 +1,7 @@
 import { ImageOff, Loader2 } from "lucide-react";
 import { memo, type ImgHTMLAttributes, useEffect, useRef, useState } from "react";
+import { useLocalImageUrl } from "@/hooks/useLocalImageUrl";
+import { cacheReadableImage } from "@/lib/localImages";
 
 /** 图片加载最多重试次数 */
 const MAX_IMAGE_LOAD_ATTEMPTS = 5;
@@ -9,6 +11,7 @@ const IMAGE_RETRY_DELAY_MS = 1000;
 /** RetryingImage 组件的 Props 类型 */
 type RetryingImageProps = Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> & {
   src: string;
+  cacheOnLoad?: boolean;
 };
 
 /**
@@ -16,9 +19,23 @@ type RetryingImageProps = Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> & {
  * 图片加载失败时自动重试（最多 5 次，间隔 1 秒），
  * 彻底失败后显示占位图标。适用于远程生成图片加载不稳定的场景。
  */
-export const RetryingImage = memo(function RetryingImage(props: RetryingImageProps) {
+export const RetryingImage = memo(function RetryingImage({
+  src, srcSet, cacheOnLoad, onLoad, ...props
+}: RetryingImageProps) {
+  const displayUrl = useLocalImageUrl(src);
   // URL 变化时重建加载状态，避免副作用覆盖缓存图片提前触发的 load 事件。
-  return <RetryingImageSource key={props.src} {...props} />;
+  return (
+    <RetryingImageSource
+      key={displayUrl}
+      {...props}
+      src={displayUrl}
+      srcSet={displayUrl === src ? srcSet : undefined}
+      onLoad={(event) => {
+        if (cacheOnLoad && displayUrl === src) void cacheReadableImage(src);
+        onLoad?.(event);
+      }}
+    />
+  );
 });
 
 function RetryingImageSource({
@@ -29,7 +46,7 @@ function RetryingImageSource({
   decoding = "async",
   className,
   ...props
-}: RetryingImageProps) {
+}: ImgHTMLAttributes<HTMLImageElement>) {
   const [attempt, setAttempt] = useState(1);
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
@@ -71,12 +88,14 @@ function RetryingImageSource({
         decoding={decoding}
         className={`retrying-img ${isLoaded ? "is-loaded" : "is-loading"} ${className ?? ""}`}
         onLoad={(event) => {
+          if (!src) return;
           clearRetryTimeout();
           setIsLoaded(true);
           setHasFailed(false);
           onLoad?.(event);
         }}
         onError={(event) => {
+          if (!src) return;
           onError?.(event);
           if (attempt >= MAX_IMAGE_LOAD_ATTEMPTS || retryTimeoutRef.current !== null) {
             setHasFailed(true);

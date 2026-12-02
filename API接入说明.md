@@ -41,6 +41,7 @@ NANO-BANANA 默认选择 `gemini-3-pro-image-preview`。接口文档右侧显示
 - NANO-BANANA 图生图调用 `POST /api/gemini/nano-banana-edit`，参考图使用 `image_urls`，最多 10 张。
 - NANO-BANANA 创建接口返回 `data.task_id`，项目轮询 `GET /api/gemini/nano-banana/{id}`，成功后读取 `data.data.images[0].url`。
 - 选择内置图床时，上传或粘贴本地参考图会调用同源代理 `POST /image-upload/upload`，由 Vite/Vercel 转发到 `https://image.harrio.xyz/upload`。在 **接口设置 → 图床** 可保存多个自定义地址并设置默认图床。上传前选择自定义图床时，浏览器直接向对应的 HTTPS 接口上传 `multipart/form-data` 的 `file` 字段。上传成功后使用图床返回的公网 URL。
+- 新上传的图片会在当前浏览器保存原文件副本，预览和下载优先使用这份副本。新上传的 SVG 预览使用栅格图片，下载可获取原件。打开旧图片的大图预览时，应用尝试补存浏览器能读取且不超过 25 MiB 的栅格图片。参考图提交给生成接口时仍使用图床返回的 URL，生成服务需要能读取该地址。文件夹 JSON 备份只保存媒体链接。
 - 创建栏的 Size 会作为请求体 `size` 发送，默认值为 `auto`；选择自定义时会发送实际的 `宽x高`。
 - GPT Image 任务完成后，从 `data.images` 读取图片地址。
 - 真实接口请求单次超时时间为 60 秒，异步任务总等待时间为 30 分钟。

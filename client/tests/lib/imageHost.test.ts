@@ -1,9 +1,42 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createFileFromMediaUrl, getMediaProxyUrl, uploadMediaToHost, uploadMediaUrlToHost } from "@/lib/imageHost";
+import { readLocalImage, saveLocalImage } from "@/lib/localImages";
+
+vi.mock("@/lib/localImages", () => ({ readLocalImage: vi.fn(), saveLocalImage: vi.fn() }));
 
 describe("imageHost 媒体上传", () => {
+  beforeEach(() => {
+    vi.mocked(readLocalImage).mockResolvedValue(undefined);
+    vi.mocked(saveLocalImage).mockResolvedValue(undefined);
+  });
+
   afterEach(() => {
+    vi.clearAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it("使用浏览器中的图片字节构建文件，不会读取受限图床链接", async () => {
+    const remoteUrl = "https://restricted.example.com/file/result.webp";
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    vi.mocked(readLocalImage).mockResolvedValue(new Blob(["image-data"], { type: "image/webp" }));
+
+    const file = await createFileFromMediaUrl(remoteUrl, "job-1", "image");
+
+    expect(readLocalImage).toHaveBeenCalledWith(remoteUrl);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(file).toMatchObject({ name: "aidraw-job-1.webp", type: "image/webp" });
+    expect(await file.text()).toBe("image-data");
+  });
+
+  it("媒体读取返回无类型二进制时，用图片后缀保留本地预览的格式", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+      new Response(new Blob(["image-data"], { type: "application/octet-stream" }))
+    ));
+
+    const file = await createFileFromMediaUrl("https://cdn.example.com/image.webp", "job-1", "image");
+
+    expect(file).toMatchObject({ name: "aidraw-job-1.webp", type: "image/webp" });
   });
 
   it("把 MP4 远程结果转换为可上传的视频文件", async () => {
@@ -64,6 +97,7 @@ describe("imageHost 媒体上传", () => {
       "/image-upload/upload",
       expect.objectContaining({ method: "POST", body: expect.any(FormData) })
     );
+    expect(saveLocalImage).not.toHaveBeenCalled();
   });
 
   it("给自定义图床根地址补上上传路径，用认证码上传并补全返回的相对地址", async () => {
@@ -90,6 +124,8 @@ describe("imageHost 媒体上传", () => {
       }
     );
     expect(fetchMock.mock.calls[0]?.[1].body.get("file")).toMatchObject({ name: "reference.png" });
+    expect(saveLocalImage).toHaveBeenCalledWith("https://imgbed.example.com/file/reference.png", file);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("保留完整上传地址和查询参数，并支持 Bearer Token 和公开链接", async () => {
@@ -111,6 +147,18 @@ describe("imageHost 媒体上传", () => {
       "https://imgbed.example.com/api/files?responseFormat=object",
       expect.objectContaining({ headers: { Authorization: "Bearer upload-token" } })
     );
+    const [cachedUrl, cachedBlob] = vi.mocked(saveLocalImage).mock.calls[0];
+    expect(cachedUrl).toBe("https://cdn.example.com/reference.png");
+    expect(cachedBlob.type).toBe("image/png");
+    expect(await cachedBlob.text()).toBe("image-data");
+  });
+
+  it("图床上传成功但本地缓存失败时提示用户", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json([{ src: "/file/reference.png" }])));
+    vi.mocked(saveLocalImage).mockRejectedValue(new DOMException("Storage quota", "QuotaExceededError"));
+    const file = new File(["image-data"], "reference.png", { type: "image/png" });
+
+    await expect(uploadMediaToHost(file)).rejects.toThrow("图床已上传图片，但无法保存在当前浏览器");
   });
 
   it("自定义图床返回纯文本 401 时提示检查上传凭据", async () => {
@@ -121,6 +169,7 @@ describe("imageHost 媒体上传", () => {
       authCode: "",
       token: ""
     })).rejects.toThrow("请检查认证码或 API Token 的上传权限");
+    expect(saveLocalImage).not.toHaveBeenCalled();
   });
 
   it("拒绝非 HTTP 图片链接或不完整的成功响应", async () => {

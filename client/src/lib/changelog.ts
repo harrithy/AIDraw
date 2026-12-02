@@ -27,10 +27,36 @@ export const READ_RELEASES_STORAGE_KEY = "aidraw-read-releases-list";
  */
 export const INITIAL_RELEASES: ReleaseNote[] = [
   {
+    version: "v2.0.6",
+    title: "上传图片支持本地预览与下载",
+    date: "2026-12-02",
+    badge: "✨ 最新版本",
+    summary: "上传图片后，原文件会保存在当前浏览器。查看参考图和素材时，刷新页面后也能优先读取本地副本。",
+    items: [
+      {
+        category: "feature",
+        title: "上传后的图片从本地读取",
+        description: "上传参考图、导入图片或把生成图片转存到图床后，应用会在当前浏览器保存原文件。预览和下载优先读取本地副本，即使图床后来限制读取，也能打开已保存的图片。",
+        tag: "图床"
+      },
+      {
+        category: "improvement",
+        title: "打开旧图时补存本地副本",
+        description: "只有链接的旧图片，在打开大图时会尝试保存本地副本。图床允许浏览器读取时，补存成功后即可在本地查看。链接失效或限制读取时，可用原文件重新上传。",
+        tag: "图片预览"
+      },
+      {
+        category: "improvement",
+        title: "生成任务继续使用图床链接",
+        description: "把图片用作参考图时，生成接口仍会收到原图床链接，生成服务需要能读取该链接。",
+        tag: "参考图"
+      }
+    ]
+  },
+  {
     version: "v2.0.5",
     title: "多米接口与价格更新，上传时可选图床",
     date: "2026-12-02",
-    badge: "✨ 最新版本",
     summary: "创作和重绘面板已同步多米的图片与视频估价。配置多个图床后，可在上传时选择目标。",
     items: [
       {

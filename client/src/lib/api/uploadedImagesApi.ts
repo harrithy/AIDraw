@@ -52,7 +52,7 @@ const uploadImage = async (folderId: string, file: File, settings?: ImageHostSet
 
 /**
  * 已上传素材管理 API，封装图片/视频上传、列表查询和删除操作。
- * 上传流程：本地文件 → 图床 → 公网 URL → IndexedDB 记录。
+ * 图片上传后同时保留本地字节和接口使用的图床链接。
  */
 export const uploadedImagesApi = {
   /**
@@ -101,7 +101,7 @@ export const uploadedImagesApi = {
     const expectedKind = getJobVisualKind(job, latestMediaUrl);
     if (!expectedKind) throw new Error("音频或文件结果不能加入图片素材库");
 
-    if (!isDefaultImageHost(settings)) {
+    if (expectedKind === "image" || !isDefaultImageHost(settings)) {
       const file = await createFileFromMediaUrl(latestMediaUrl, job.id, expectedKind);
       return uploadImage(job.folderId, file, settings);
     }

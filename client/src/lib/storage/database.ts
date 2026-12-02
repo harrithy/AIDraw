@@ -3,7 +3,7 @@ import type { StoredSettings } from "../providers/types";
 
 const DB_NAME = "aidraw-frontend";
 // IndexedDB 不支持降级打开；该版本必须不低于已发布到用户浏览器的版本。
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 const LEGACY_STATE_STORE = "state";
 const LEGACY_STATE_KEY = "app-state";
 
@@ -11,6 +11,7 @@ export const FOLDER_STORE = "folders";
 export const JOB_STORE = "jobs";
 export const SETTINGS_STORE = "settings";
 export const UPLOADED_IMAGE_STORE = "uploadedImages";
+export const LOCAL_IMAGE_STORE = "localImages";
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -84,6 +85,10 @@ export const openDb = () => {
         const imageStore = db.createObjectStore(UPLOADED_IMAGE_STORE, { keyPath: "id" });
         imageStore.createIndex("folderId", "folderId", { unique: false });
         imageStore.createIndex("folderIdCreatedAt", ["folderId", "createdAt"], { unique: false });
+      }
+
+      if (oldVersion < 5 && !db.objectStoreNames.contains(LOCAL_IMAGE_STORE)) {
+        db.createObjectStore(LOCAL_IMAGE_STORE);
       }
     };
 

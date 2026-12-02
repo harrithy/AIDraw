@@ -4,6 +4,7 @@ import { ArrowUpRight, BookOpen, ChevronDown, Image as ImageIcon, ImagePlus, Ima
 import { type ChangeEvent, type ClipboardEvent, type DragEvent, type FormEvent, type Ref, lazy, Suspense, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { LocalImage } from "@/components/ui/LocalImage";
 import { ReferenceImageHostMenu } from "@/components/ui/ReferenceImageHostMenu";
 import { Message } from "@/components/ui/message";
 import { Input } from "@/components/ui/input";
@@ -918,7 +919,7 @@ export function CreateJobPanel({
         return (
           <div className="composer-attachment" key={attachmentKey}>
             <button type="button" className="composer-attachment-preview" onClick={() => setPreviewImage(image)} title="放大预览" aria-label={`预览 ${image.originalName}`}>
-              <img src={image.url} alt={image.originalName} />
+              <LocalImage src={image.url} alt={image.originalName} />
               {image.isPendingUpload ? (
                 <span className="composer-attachment-uploading" title="后台上传中...">
                   <Loader2 className="spin" size={12} />

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { saveImageHostProfile } from "@/lib/imageHostSettings";
+import { saveLocalImage } from "@/lib/localImages";
 import {
   canResolvePendingReferenceUploadsLocally,
   hasPendingReferenceUploads,
@@ -9,6 +10,8 @@ import {
   syncJobReferenceUploads
 } from "@/lib/pendingReferenceUploads";
 import { uploadRegistry } from "@/lib/uploadRegistry";
+
+vi.mock("@/lib/localImages", () => ({ saveLocalImage: vi.fn(async () => undefined) }));
 
 describe("pendingReferenceUploads", () => {
   beforeEach(() => {
@@ -75,6 +78,7 @@ describe("pendingReferenceUploads", () => {
     expect(fetchMock).toHaveBeenNthCalledWith(1, blobUrl);
     expect(fetchMock).toHaveBeenNthCalledWith(2, "https://imgbed.example.test/upload",
       expect.objectContaining({ headers: { Authorization: "Bearer test-token" } }));
+    expect(saveLocalImage).toHaveBeenCalledWith("https://imgbed.example.test/result.png", expect.any(Blob));
   });
 
   it("does not fall back to a different host when the chosen upload profile was removed", async () => {

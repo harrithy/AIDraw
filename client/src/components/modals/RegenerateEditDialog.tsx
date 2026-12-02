@@ -14,6 +14,7 @@ import {
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
+import { LocalImage } from "@/components/ui/LocalImage";
 import { ReferenceImageHostMenu } from "@/components/ui/ReferenceImageHostMenu";
 import { Input } from "@/components/ui/input";
 import { Message } from "@/components/ui/message";
@@ -730,7 +731,7 @@ export function RegenerateEditDialog({
               <div className="composer-attachments" aria-label="参考图片">
                 {inputImages.map((image) => (
                   <div className="composer-attachment" key={image.url}>
-                    <img src={image.url} alt={image.originalName} />
+                    <LocalImage src={image.url} alt={image.originalName} />
                     <Button
                       type="button"
                       variant="secondary"

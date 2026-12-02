@@ -17,6 +17,7 @@ import {
 import { type ChangeEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { UploadedImage } from "../../types";
 import { useImageHostUploadSelection } from "../../hooks/useImageHostUploadSelection";
+import { openImageInNewTab } from "../../lib/download";
 import type { ImageHostSettings } from "../../lib/imageHostConfig";
 import { prefersReducedMotion } from "../../lib/motion";
 import { writeReferenceImageDrag } from "../../lib/referenceImageDrag";
@@ -574,7 +575,10 @@ export function GlobalAssetLibrary({
             id: "open-url",
             label: "在新标签页打开",
             icon: <ExternalLink size={18} />,
-            onClick: () => { window.open(previewImage.url, "_blank", "noopener,noreferrer"); }
+            onClick: () => {
+              if (isUploadedVideo(previewImage)) window.open(previewImage.url, "_blank", "noopener,noreferrer");
+              else void openImageInNewTab(previewImage.url, previewImage.originalName);
+            }
           }
         ] : undefined}
       />

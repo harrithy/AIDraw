@@ -21,7 +21,7 @@ describe("changelog and release announcement system", () => {
 
   it("should have valid release notes structure", () => {
     expect(INITIAL_RELEASES.length).toBeGreaterThan(0);
-    expect(LATEST_RELEASE.version).toBe("v2.0.5");
+    expect(LATEST_RELEASE.version).toBe("v2.0.6");
     expect(LATEST_RELEASE.title).toBeTruthy();
     expect(LATEST_RELEASE.items.length).toBeGreaterThan(0);
   });
@@ -43,15 +43,18 @@ describe("changelog and release announcement system", () => {
     expect(checkHasUnreadRelease()).toBe(false);
   });
 
-  it("读过上一版的用户仍能看到新的调价和图床公告", () => {
+  it("读过上一版的用户仍能看到图片本地预览和旧图补存公告", () => {
     // 模拟旧版本已全部读完，新增公告不会被旧已读记录覆盖。
     INITIAL_RELEASES.slice(1).forEach((release) => markReleaseAsRead(release.version));
     expect(getUnreadReleasesCount()).toBe(1);
     expect(isReleaseRead(LATEST_RELEASE.version)).toBe(false);
-    expect(LATEST_RELEASE.title).toContain("多米接口与价格");
+    expect(LATEST_RELEASE.title).toContain("本地预览");
     const imageHostFeature = LATEST_RELEASE.items.find((item) => item.tag === "图床");
     expect(imageHostFeature?.category).toBe("feature");
-    expect(imageHostFeature?.description).toContain("接口设置 → 图床");
+    expect(imageHostFeature?.description).toContain("本地副本");
+    expect(LATEST_RELEASE.items).toContainEqual(expect.objectContaining({
+      title: "打开旧图时补存本地副本"
+    }));
   });
 
   it("should accumulate and preserve historical releases in local storage", () => {

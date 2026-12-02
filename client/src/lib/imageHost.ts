@@ -1,5 +1,6 @@
 import { extractUploadedImageUrl, getImageUploadEndpoint, isDefaultImageHost, type ImageHostSettings } from "./imageHostConfig";
 import { getImageHostSettings } from "./imageHostSettings";
+import { readLocalImage, saveLocalImage } from "./localImages";
 
 const IMAGE_UPLOAD_PROXY_PATH = "/image-upload/upload";
 const MEDIA_PROXY_PATH = "/api/media-proxy";
@@ -22,6 +23,27 @@ export const getMediaProxyUrl = (mediaUrl: string) => {
 };
 
 type MediaKind = "image" | "video";
+
+const imageMimeTypesByExtension = new Map([
+  ["avif", "image/avif"],
+  ["bmp", "image/bmp"],
+  ["gif", "image/gif"],
+  ["ico", "image/x-icon"],
+  ["jpeg", "image/jpeg"],
+  ["jpg", "image/jpeg"],
+  ["png", "image/png"],
+  ["svg", "image/svg+xml"],
+  ["webp", "image/webp"]
+]);
+
+const getUploadedImageBlob = (file: File): Blob | undefined => {
+  if (file.type.startsWith("image/")) return file;
+  if (file.type && file.type !== "application/octet-stream" && file.type !== "binary/octet-stream") return undefined;
+
+  const extension = file.name.match(/\.([a-z]+)$/i)?.[1].toLowerCase();
+  const mimeType = extension && imageMimeTypesByExtension.get(extension);
+  return mimeType ? new Blob([file], { type: mimeType }) : undefined;
+};
 
 export type HostedRemoteMedia = {
   url: string;
@@ -50,7 +72,7 @@ const getErrorMessage = (payload: unknown, fallback: string) => {
   return message ?? fallback;
 };
 
-/** 上传本地图片或视频，并返回图床提供的公网地址。 */
+/** 上传本地媒体，将图片原始字节保存在本机，并返回接口使用的图床地址。 */
 export const uploadMediaToHost = async (file: File, settings = getImageHostSettings()) => {
   const endpoint = getImageUploadEndpoint(settings.url);
   const useDefault = isDefaultImageHost(settings);
@@ -70,6 +92,14 @@ export const uploadMediaToHost = async (file: File, settings = getImageHostSetti
     }
     const url = extractUploadedImageUrl(payload, endpoint);
     if (!url) throw new Error("图床上传成功，但未返回可用的图片或视频地址");
+    const localImage = getUploadedImageBlob(file);
+    if (localImage) {
+      try {
+        await saveLocalImage(url, localImage);
+      } catch (cause) {
+        throw new Error("图床已上传图片，但无法保存在当前浏览器。请检查浏览器存储空间后重试", { cause });
+      }
+    }
     return url;
   } catch (error) {
     if (error instanceof TypeError) {
@@ -162,13 +192,16 @@ const resolveMediaKind = (mimeType: string, mediaUrl: string, expectedKind: Medi
   return expectedKind;
 };
 
-/** 将远程生成结果转换为 File，供用户手动再次上传到图床。 */
+/** 优先用本地图片副本构建上传文件，也可以从原媒体链接读取。 */
 export const createFileFromMediaUrl = async (mediaUrl: string, jobId: string, expectedKind: MediaKind) => {
   try {
-    // 禁用浏览器缓存，避免部署路由修复后仍复用此前误返回的 index.html。
-    const response = await fetch(getMediaProxyUrl(mediaUrl), { cache: "no-store" });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const blob = await response.blob();
+    let blob = expectedKind === "image" ? await readLocalImage(mediaUrl).catch(() => undefined) : undefined;
+    if (!blob) {
+      // 禁用浏览器缓存，避免部署路由修复后仍复用此前误返回的 index.html。
+      const response = await fetch(getMediaProxyUrl(mediaUrl), { cache: "no-store" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      blob = await response.blob();
+    }
     const mediaKind = resolveMediaKind(blob.type, mediaUrl, expectedKind);
     if (!mediaKind) throw new Error("返回内容不是图片或视频");
 
@@ -176,7 +209,7 @@ export const createFileFromMediaUrl = async (mediaUrl: string, jobId: string, ex
       ? blob.type
       : mediaKind === "video"
         ? "video/mp4"
-        : "image/png";
+        : imageMimeTypesByExtension.get(mediaExtensionFromType("", mediaUrl)) ?? "image/png";
     const extension = mediaExtensionFromType(mimeType, mediaUrl);
     const safeJobId = jobId.replace(/[^a-z0-9_-]/gi, "-") || "media";
     return new File([blob], `aidraw-${safeJobId}.${extension}`, { type: mimeType });

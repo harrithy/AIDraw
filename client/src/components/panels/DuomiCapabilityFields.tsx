@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { LocalImage } from "@/components/ui/LocalImage";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -178,7 +179,7 @@ function Base64ImageField({ field, id, value, onChange }: Base64ImageFieldProps)
           <div className="flex flex-wrap gap-2.5 items-center">
             {imageList.map((imgUrl, idx) => (
               <div key={idx} className="duomi-image-thumb relative group w-20 h-20 rounded-lg overflow-hidden border border-[var(--line)] bg-black/5 shadow-xs flex-shrink-0 cursor-pointer">
-                <img src={imgUrl} alt={`参考图 ${idx + 1}`} className="w-full h-full object-cover" />
+                <LocalImage src={imgUrl} alt={`参考图 ${idx + 1}`} className="w-full h-full object-cover" />
                 <button
                   type="button"
                   onClick={() => removeImage(idx)}
