@@ -24,7 +24,7 @@ const isProviderId = (value: unknown): value is ImageProviderId =>
   value === "duomi" || value === "nano-banana" || value === "grsai" || value === "mock" || value === "kling" || value === "custom";
 
 /** 根据历史任务、当前平台和模型确定实际执行任务的 Provider。 */
-export const resolveProviderId = (job: DrawJob, settings: StoredSettings): ImageProviderId => {
+export const resolveProviderId = (job: Pick<DrawJob, "model" | "provider" | "customProviderId" | "remoteTaskId">, settings: StoredSettings): ImageProviderId => {
   if (isProviderId(job.provider)) return job.provider;
   if (job.customProviderId) return "custom";
   if (job.remoteTaskId) {

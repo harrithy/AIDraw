@@ -7,6 +7,7 @@ export const GPT_IMAGE_2_6_FLARE_MODEL = "gpt-image-2.6-flare";
 export const GPT_IMAGE_2_6_SUNBURST_MODEL = "gpt-image-2.6-sunburst";
 export const NANO_BANANA_MODEL = "gemini-3-pro-image-preview";
 export const NANO_BANANA_2_1_MODEL = "gemini-nano-banana-2.1";
+export const NANO_BANANA_3_MODEL = "gemini-nano-banana-3";
 export const GROK_VIDEO_MODEL_1_5 = "grok-video-1.5";
 export const GROK_VIDEO_MODEL_BASE = "grok-video";
 export const GROK_VIDEO_MODEL = GROK_VIDEO_MODEL_1_5;
@@ -54,12 +55,13 @@ const grsaiNanoBananaModelOptions = [
   { label: "nano-banana-pro-4k-vip", value: "nano-banana-pro-4k-vip" }
 ] as const;
 
-const duomiNanoBananaModelOptions = [
+export const duomiNanoBananaModelOptions = [
   { label: "gemini-3-pro-image-preview", value: "gemini-3-pro-image-preview" },
   { label: "gemini-2.5-flash-image", value: "gemini-2.5-flash-image" },
   { label: "gemini-3.1-flash-image-preview", value: "gemini-3.1-flash-image-preview" },
   { label: "gemini-3.1-flash-lite-image-preview", value: "gemini-3.1-flash-lite-image-preview" },
-  { label: "gemini-nano-banana-2.1", value: NANO_BANANA_2_1_MODEL }
+  { label: "gemini-nano-banana-2.1", value: NANO_BANANA_2_1_MODEL },
+  { label: NANO_BANANA_3_MODEL, value: NANO_BANANA_3_MODEL }
 ] as const;
 
 const duomiImageModelGroups = [

@@ -32,7 +32,7 @@ type ApiSettingsPanelProps = {
 const apiProviderOptions = [
   { label: "多米API", description: "https://duomiapi.com", value: "duomi" },
   { label: "Grsai", description: "https://grsaiapi.com", value: "grsai" },
-  { label: "DeepSeek（AI 润写）", description: "https://api.deepseek.com · 提示词润写助手", value: "deepseek" }
+  { label: "DeepSeek（创作助手与润写）", description: "https://api.deepseek.com · 画布工具调用与提示词润写", value: "deepseek" }
 ] as const;
 
 const getApiProviderLabel = (providerId: ApiProviderId) =>
@@ -223,7 +223,7 @@ export function ApiSettingsPanel({
                       <strong>{providerLabel}</strong>
                       <span className="api-provider-option-separator">-</span>
                       <small>{maskedKey}</small>
-                      {isDeepSeekKey ? <em className="api-provider-option-note">AI 润写</em> : null}
+                      {isDeepSeekKey ? <em className="api-provider-option-note">创作辅助</em> : null}
                     </span>
                   </SelectItem>
                 );
@@ -307,7 +307,7 @@ export function ApiSettingsPanel({
                   <div className="saved-key-left">
                     <span className={`saved-key-badge badge-${keyProviderId}`}>
                       {providerLabel}
-                      {isDeepSeekKey ? " · 润写" : ""}
+                      {isDeepSeekKey ? " · 创作辅助" : ""}
                     </span>
                     <span className="saved-key-mono" title="已脱敏密钥">{maskedKey}</span>
                     {isActive ? <span className="saved-key-tag-active">使用中</span> : null}

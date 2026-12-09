@@ -27,6 +27,45 @@ export const READ_RELEASES_STORAGE_KEY = "aidraw-read-releases-list";
  */
 export const INITIAL_RELEASES: ReleaseNote[] = [
   {
+    version: "v2.0.7",
+    title: "画布创作助手与多米 Nano Banana 3",
+    date: "2026-12-09",
+    badge: "✨ 最新版本",
+    summary: "从画布里挑一张图，告诉创作助手你想怎么改，确认后即可生成多个版本。多米新增 gemini-nano-banana-3，文生图和图片编辑的预计价格均为 ¥0.10/次。",
+    items: [
+      {
+        category: "feature",
+        title: "画布创作助手",
+        description: "在接口设置中添加 DeepSeek Key 后，打开工具栏的「创作助手」，描述想保留和改变的地方。助手会列出逐张提示词、画面比例和可估算的绘图费用。点击「确认生成」后入队。没有配置 DeepSeek Key 时可按行输入提示词，体验本地工具演示。",
+        tag: "创作助手"
+      },
+      {
+        category: "feature",
+        title: "多米新增 gemini-nano-banana-3",
+        description: "在多米的 NANO-BANANA 模型分组、文生图或图片编辑能力中选择 gemini-nano-banana-3，预计费用为 ¥0.10/次。也可以在创作助手里点名使用这个模型。",
+        tag: "多米模型"
+      },
+      {
+        category: "feature",
+        title: "从任意成图继续创作",
+        description: "点击成图上的「基于这张图继续」，这张图就会成为下一轮的参考图。展开卡片历史或在全屏预览中选择版本，可以从旧稿继续修改，并在画布上对照两次结果。",
+        tag: "参考图"
+      },
+      {
+        category: "feature",
+        title: "一次确认，逐张提示词入队",
+        description: "一批最多生成八张，每张可以指定不同内容。任务一起写入当前文件夹，逐张保留提示词与参考图。确认前切换绘图平台时，助手会提示重新生成方案。",
+        tag: "绘图队列"
+      },
+      {
+        category: "improvement",
+        title: "查看工具调用记录",
+        description: "助手窗口中可以看到 read_canvas 读取了哪个文件夹，以及 create_image_jobs 准备了多少个绘图任务。确认后，队列会返回实际创建的数量。",
+        tag: "工具调用"
+      }
+    ]
+  },
+  {
     version: "v2.0.6",
     title: "上传图片支持本地预览与下载",
     date: "2026-12-02",

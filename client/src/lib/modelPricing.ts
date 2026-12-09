@@ -6,7 +6,7 @@
  * - 图片模型（GPT Image / Nano Banana）：固定单价，按张计费
  */
 import type { ApiProviderId, ImageProviderId } from "../types";
-import { GROK_VIDEO_MODEL_1_5, GROK_VIDEO_MODEL_BASE } from "./imageModels";
+import { GROK_VIDEO_MODEL_1_5, GROK_VIDEO_MODEL_BASE, NANO_BANANA_3_MODEL } from "./imageModels";
 import {
   formatKlingPrice,
   getKlingPrice,
@@ -25,7 +25,8 @@ const FIXED_IMAGE_PRICES: Record<string, number> = {
   "gemini-3-pro-image-preview": 0.15,
   "gemini-3.1-flash-image-preview": 0.1,
   "gemini-3.1-flash-lite-image-preview": 0.05,
-  "gemini-nano-banana-2.1": 0.08
+  "gemini-nano-banana-2.1": 0.08,
+  [NANO_BANANA_3_MODEL]: 0.10
 };
 
 /** GROK 视频模型每秒单价（元/秒），仅支持 720p 清晰度 */

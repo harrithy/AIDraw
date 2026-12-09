@@ -51,6 +51,7 @@ import {
 import { Message } from "../ui/message";
 import { RetryingImage } from "../ui/RetryingImage";
 import { JobResultContent } from "./JobResultContent";
+import { ContinueImageButton } from "./ContinueImageButton";
 
 /** 同一任务多个版本之间的间距像素 */
 const VERSION_GAP = 8;
@@ -71,6 +72,7 @@ type JobCardProps = {
   onDelete?: (jobId: string) => void;
   onUploadLatestMedia?: (jobId: string, settings?: ImageHostSettings) => Promise<void>;
   onUseImage?: (url: string) => void;
+  onContinueImage?: (job: DrawJob, url: string) => void;
   cardPreferences: CardLayoutPreferences;
   /** 有展开内容或未结束的交互时，避免视口裁剪卸载卡片。 */
   onRetentionChange?: (jobId: string, retain: boolean) => void;
@@ -105,6 +107,7 @@ export const JobCard = memo(function JobCard({
   onDelete,
   onUploadLatestMedia,
   onUseImage,
+  onContinueImage,
   cardPreferences,
   onRetentionChange,
   onHeightChange
@@ -709,7 +712,7 @@ export const JobCard = memo(function JobCard({
             outputAssets 只保存最新一次的资产，直接用 JobResultContent 会丢掉旧版对比。 */}
         {hasRichResult && !(isRichMediaOnly && hasMultipleVersions) ? (
           <JobResultContent job={job} onPreviewOpenChange={setResultPreviewOpen} onRetry={onRetry} onEditRetry={onEditRetry}
-            onDelete={onDelete} onUploadLatestMedia={onUploadLatestMedia} onUseImage={onUseImage} />
+            onDelete={onDelete} onUploadLatestMedia={onUploadLatestMedia} onUseImage={onUseImage} onContinueImage={onContinueImage} />
         ) : currentImageUrl ? (
           hasMultipleVersions ? (
             <div className="job-image-comparison">
@@ -718,31 +721,36 @@ export const JobCard = memo(function JobCard({
                 const isMediaVideo = getJobVisualKind(job, imageUrl) === "video";
 
                 return (
-                  <button
-                    key={`${versionNumber}-${imageUrl}`}
-                    type="button"
-                    className={`job-image-version${isLatest ? " is-latest" : ""}`}
-                    onClick={() => onPreview(job)}
-                    title={isLatest ? `查看当前版本 V${versionNumber}` : `查看并对比 V${versionNumber}`}
-                  >
-                    {isMediaVideo ? (
-                      <video src={imageUrl} autoPlay loop muted playsInline className="retrying-img is-loaded" />
-                    ) : (
-                      <RetryingImage src={imageUrl} alt={`${job.prompt}，版本 ${versionNumber}`} />
-                    )}
-                    <span>{isLatest ? "当前" : "上一版"} · V{versionNumber}</span>
-                  </button>
+                  <div className="job-version-cell" key={`${versionNumber}-${imageUrl}`}>
+                    <button
+                      type="button"
+                      className={`job-image-version${isLatest ? " is-latest" : ""}`}
+                      onClick={() => onPreview(job)}
+                      title={isLatest ? `查看当前版本 V${versionNumber}` : `查看并对比 V${versionNumber}`}
+                    >
+                      {isMediaVideo ? (
+                        <video src={imageUrl} autoPlay loop muted playsInline className="retrying-img is-loaded" />
+                      ) : (
+                        <RetryingImage src={imageUrl} alt={`${job.prompt}，版本 ${versionNumber}`} />
+                      )}
+                      <span>{isLatest ? "当前" : "上一版"} · V{versionNumber}</span>
+                    </button>
+                    {!isMediaVideo && onContinueImage ? <ContinueImageButton onClick={() => onContinueImage(job, imageUrl)} /> : null}
+                  </div>
                 );
               })}
             </div>
           ) : (
-            <button type="button" className="job-image-button" onClick={() => onPreview(job)} title="放大预览">
-              {isCurrentVideo ? (
-                <video src={currentImageUrl} autoPlay loop muted playsInline className="retrying-img is-loaded" />
-              ) : (
-                <RetryingImage key={currentImageUrl} src={currentImageUrl} alt={job.prompt} />
-              )}
-            </button>
+            <>
+              <button type="button" className="job-image-button" onClick={() => onPreview(job)} title="放大预览">
+                {isCurrentVideo ? (
+                  <video src={currentImageUrl} autoPlay loop muted playsInline className="retrying-img is-loaded" />
+                ) : (
+                  <RetryingImage key={currentImageUrl} src={currentImageUrl} alt={job.prompt} />
+                )}
+              </button>
+              {!isCurrentVideo && onContinueImage ? <ContinueImageButton onClick={() => onContinueImage(job, currentImageUrl)} /> : null}
+            </>
           )
         ) : (
           <div className="job-placeholder">

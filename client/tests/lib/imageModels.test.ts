@@ -6,6 +6,7 @@ import {
   GPT_IMAGE_MODEL,
   GPT_IMAGE_SUNBURST_MODEL,
   NANO_BANANA_2_1_MODEL,
+  NANO_BANANA_3_MODEL,
   getImageModelGroups,
   isImageModelAvailableForProvider,
   isKlingVideoModel,
@@ -133,4 +134,12 @@ describe("nano banana 2.1 模型", () => {
     expect(supportsNanoBananaImageSize(NANO_BANANA_2_1_MODEL)).toBe(true);
     expect(isVideoModel(NANO_BANANA_2_1_MODEL)).toBe(false);
   });
+});
+
+it("Nano Banana 3 在多米创建和重绘共用的模型列表里，按 Nano Banana 图片模型路由", () => {
+  expect(getImageModelGroups("duomi").find((group) => group.label === "NANO-BANANA")?.options)
+    .toContainEqual({ label: "gemini-nano-banana-3", value: "gemini-nano-banana-3" });
+  expect(isImageModelAvailableForProvider(NANO_BANANA_3_MODEL, "grsai")).toBe(false);
+  expect(isNanoBananaModel(NANO_BANANA_3_MODEL)).toBe(true);
+  expect(supportsNanoBananaImageSize(NANO_BANANA_3_MODEL)).toBe(true);
 });

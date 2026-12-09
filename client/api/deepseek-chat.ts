@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { isCrossSiteRequest, isRateLimited } from "./_requestGuard.js";
+import { canvasAgentTools, isCanvasToolRequest, isCanvasToolResult, isRecord } from "../src/lib/canvasAgentProtocol.js";
 
 /**
  * DeepSeek 官方 Chat Completions API 的同源代理。
@@ -25,6 +26,7 @@ type ChatRequest = {
   stream?: unknown;
   thinking?: unknown;
   reasoning_effort?: unknown;
+  canvasAgent?: unknown;
 };
 
 const sendJson = (res: ServerResponse, status: number, payload: Record<string, unknown>) => {
@@ -64,6 +66,7 @@ const isTextBlock = (value: unknown) => {
 
 const isChatMessage = (value: unknown): value is { role: string; content: string | unknown[] } => {
   if (!value || typeof value !== "object") return false;
+  if ("tool_calls" in value || "tool_call_id" in value) return false;
   const message = value as { role?: unknown; content?: unknown };
   if (
     message.role !== "system" &&
@@ -79,6 +82,25 @@ const isChatMessage = (value: unknown): value is { role: string; content: string
     message.content.length <= 20 &&
     message.content.every((block) => isTextBlock(block) || isImageBlock(block))
   );
+};
+
+/** 每个工具结果必须对应前一轮的调用，且在继续对话前全部完成。 */
+const isCompleteToolHistory = (messages: unknown[]) => {
+  const pending = new Set<string>();
+  for (const message of messages) {
+    if (isCanvasToolResult(message)) {
+      if (!pending.delete(message.tool_call_id)) return false;
+    } else {
+      if (pending.size) return false;
+      if (isCanvasToolRequest(message)) {
+        for (const call of message.tool_calls) {
+          if (pending.has(call.id)) return false;
+          pending.add(call.id);
+        }
+      }
+    }
+  }
+  return pending.size === 0;
 };
 
 /** 提取消息的文本内容（图片按 URL 长度计入），用于总量校验。 */
@@ -109,12 +131,12 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     return;
   }
   if (isCrossSiteRequest(req)) {
-    sendJson(res, 403, { error: "禁止跨站调用 DeepSeek 润写" });
+    sendJson(res, 403, { error: "禁止跨站调用 DeepSeek 接口" });
     return;
   }
   if (isRateLimited(req, "deepseek-chat", 30)) {
     res.setHeader("Retry-After", "60");
-    sendJson(res, 429, { error: "润写请求过于频繁，请稍后再试" });
+    sendJson(res, 429, { error: "DeepSeek 请求过于频繁，请稍后再试" });
     return;
   }
 
@@ -125,27 +147,33 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
 
   const { apiKey, model, messages, temperature, max_tokens, stream, thinking, reasoning_effort } = payload;
+  const useCanvasTools = payload.canvasAgent === true;
   if (typeof apiKey !== "string" || !apiKey.trim()) {
     sendJson(res, 400, { error: "缺少 DeepSeek API Key" });
     return;
   }
   if (typeof model !== "string" || !ALLOWED_MODELS.has(model)) {
-    sendJson(res, 400, { error: "模型不受支持，请使用 deepseek-v4-pro 或 deepseek-v4-flash" });
+    sendJson(res, 400, { error: "模型不受支持，请使用 deepseek-v4-pro、deepseek-v4-flash 或视觉模型" });
     return;
   }
   if (
     !Array.isArray(messages) ||
     messages.length === 0 ||
     messages.length > MAX_MESSAGES ||
-    !messages.every(isChatMessage)
+    !messages.every((message) => isChatMessage(message) || (useCanvasTools && (isCanvasToolRequest(message) || isCanvasToolResult(message)))) ||
+    (useCanvasTools && !isCompleteToolHistory(messages))
   ) {
-    sendJson(res, 400, { error: "messages 格式不正确，需为 1-16 条 role/content 消息" });
+    sendJson(res, 400, {
+      error: useCanvasTools
+        ? "messages 格式不正确：需为 1-16 条消息，且工具调用与回执必须一一对应"
+        : "messages 格式不正确，需为 1-16 条 role/content 消息"
+    });
     return;
   }
-  const contentChars = (messages as Array<{ content: string | unknown[] }>).reduce<number>(
-    (total, message) => total + getMessageTextLength(message.content),
-    0
-  );
+  const contentChars = messages.reduce<number>((total, message) => {
+    if (isCanvasToolRequest(message)) return total + JSON.stringify(message).length;
+    return total + (isRecord(message) ? getMessageTextLength(message.content as string | unknown[]) : 0);
+  }, 0);
   if (contentChars > MAX_CONTENT_CHARS) {
     sendJson(res, 413, { error: `文本内容过长，单次最多支持 ${MAX_CONTENT_CHARS} 字符` });
     return;
@@ -199,6 +227,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       body: JSON.stringify({
         model,
         messages,
+        ...(useCanvasTools ? { tools: canvasAgentTools } : {}),
         ...(temperature !== undefined ? { temperature } : {}),
         ...(max_tokens !== undefined ? { max_tokens } : {}),
         ...(thinking !== undefined ? { thinking } : {}),

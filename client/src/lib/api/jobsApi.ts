@@ -1,4 +1,5 @@
-import type { CreateJobPayload, DrawJob, DrawSize, NanoImageSize } from "../../types";
+import type { CreateJobPayload, DrawJob, DrawSize, ImageProviderId, NanoImageSize } from "../../types";
+import type { CustomProviderConfig } from "../customProviders";
 import {
   MAX_NANO_BANANA_REFERENCE_IMAGES,
   isGptImageVipModel,
@@ -70,7 +71,10 @@ export const jobsApi = {
    * @param payload - 创建参数（提示词、模式、尺寸、参考图等）
    * @returns 创建的任务数组
    */
-  createJobs: async (folderId: string, payload: CreateJobPayload): Promise<DrawJob[]> => {
+  createJobs: async (
+    folderId: string, payload: CreateJobPayload,
+    batch?: { prompts: readonly string[]; expectedProvider: ImageProviderId; expectedCustomConfig?: CustomProviderConfig }
+  ): Promise<DrawJob[]> => {
     const prompt = payload.prompt.trim();
     const inputImageUrls = payload.inputImageUrls?.length
       ? payload.inputImageUrls
@@ -117,6 +121,17 @@ export const jobsApi = {
 
     const count = capability ? 1 : Math.min(Math.max(Math.floor(payload.count || 1), 1), 8);
     const model = payload.model || settings.model || DEFAULT_MODEL;
+    // 分镜或变体共享一次入库事务，逐张保留提示词。预览后切换服务时重新确认报价。
+    if (batch) {
+      if (count !== batch.prompts.length || batch.prompts.some((item) => !item.trim())) {
+        throw new Error("每个绘图任务都需要一条提示词");
+      }
+      const changedRelay = custom && (custom.config.id !== settings.activeCustomProviderId ||
+        (batch.expectedCustomConfig && JSON.stringify(custom.config) !== JSON.stringify(batch.expectedCustomConfig)));
+      if (changedRelay || resolveProviderId({ model, customProviderId: payload.customProviderId }, settings) !== batch.expectedProvider) {
+        throw new Error("绘图服务已切换，请重新生成方案");
+      }
+    }
     const maxAspectRatio = !custom && settings.providerId === "grsai" && isGptImageVipModel(model) ? 3 : undefined;
     const size = normalizeSize(payload.size, maxAspectRatio);
     const { width, height } = dimensionsFromSize(size);
@@ -157,7 +172,7 @@ export const jobsApi = {
               remoteStatus: hasPendingUploads ? "uploading_reference" : undefined,
               pendingUploadKeys: hasPendingUploads ? payload.pendingUploadKeys : undefined,
               pendingUploads: hasPendingUploads ? payload.pendingUploads : undefined,
-              prompt,
+              prompt: batch ? batch.prompts[index].trim() : prompt,
               negativePrompt: "",
               inputImageUrl: inputImageUrls[0],
               inputImageUrls,

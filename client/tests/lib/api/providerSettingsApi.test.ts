@@ -110,7 +110,7 @@ describe("providerSettingsApi", () => {
       providerSettingsApi.updateImageProviderSettings({
         setActiveApiKeyIndex: 0
       })
-    ).rejects.toThrow("DeepSeek Key 仅用于 AI 润写，不能作为绘图供应商使用");
+    ).rejects.toThrow("请选择绘图平台的 Key");
   });
 
   it("clears active key without deleting it from saved keys when clearApiKey is true", async () => {

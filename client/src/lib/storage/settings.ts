@@ -55,7 +55,7 @@ export const getSettings = async (): Promise<StoredSettings> => {
           key === result.apiKey ? result.providerId : "duomi"
         );
       }
-      // DeepSeek 仅作为 AI 润写辅助服务，不参与绘图平台激活；兼容旧版本误设为当前平台的情况。
+      // DeepSeek 供创作助手和润写共用；兼容旧版本把它激活为绘图平台的记录。
       if (result.providerId === "deepseek") {
         if (legacyDeepSeekActiveKey && !result.savedApiKeys.includes(legacyDeepSeekActiveKey)) {
           result.savedApiKeys.push(legacyDeepSeekActiveKey);

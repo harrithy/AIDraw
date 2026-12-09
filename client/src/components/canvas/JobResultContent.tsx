@@ -4,6 +4,7 @@ import { getJobOutputImages, getJobVisualKind } from "../../lib/jobImages";
 import type { DrawJob, GeneratedAsset, GeneratedAssetKind } from "../../types";
 import { JobMediaPreview, type JobPreviewOperations } from "../modals/JobMediaPreview";
 import { RetryingImage } from "../ui/RetryingImage";
+import { ContinueImageButton } from "./ContinueImageButton";
 
 /** 通用任务结果组件的属性。 */
 type JobResultContentProps = {
@@ -58,7 +59,9 @@ const formatOutputData = (value: unknown) => {
 };
 
 /** 渲染单个图片或视频结果。 */
-const MediaAsset = ({ asset, index, onPreview }: { asset: GeneratedAsset; index: number; onPreview: (asset: GeneratedAsset) => void }) => {
+const MediaAsset = ({ asset, index, onPreview, onContinue }: {
+  asset: GeneratedAsset; index: number; onPreview: (asset: GeneratedAsset) => void; onContinue?: (url: string) => void;
+}) => {
   const name = getAssetName(asset, index);
 
   if (!asset.url) {
@@ -88,6 +91,7 @@ const MediaAsset = ({ asset, index, onPreview }: { asset: GeneratedAsset; index:
             >
               <Maximize2 size={15} aria-hidden="true" />
             </button>
+            {onContinue ? <ContinueImageButton onClick={() => onContinue(asset.url!)} /> : null}
           </>
         )}
       </div>
@@ -154,6 +158,7 @@ export const JobResultContent = memo(function JobResultContent({ job, onPreviewO
               asset={asset}
               index={index}
               onPreview={setPreviewAsset}
+              onContinue={operations.onContinueImage ? (url) => operations.onContinueImage?.(job, url) : undefined}
             />
           ))}
         </div>

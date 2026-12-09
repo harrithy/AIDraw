@@ -20,6 +20,7 @@ describe("getModelPrice", () => {
       expect(getModelPrice("gemini-3.1-flash-image-preview", "std", 0, "off")).toBe(0.1);
       expect(getModelPrice("gemini-3.1-flash-lite-image-preview", "std", 0, "off")).toBe(0.05);
       expect(getModelPrice("gemini-nano-banana-2.1", "std", 0, "off")).toBe(0.08);
+      expect(formatModelPrice(getModelPrice("gemini-nano-banana-3", "std", 0, "off", "duomi"))).toBe("¥0.10");
     });
   });
 

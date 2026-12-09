@@ -140,7 +140,7 @@ export const providerSettingsApi = {
         savedApiKeys.push(newKey);
         savedProviderIds.push(providerId);
       }
-      // DeepSeek Key 仅用于 AI 润写，保存到凭据列表即可，不作为绘图平台激活。
+      // 创作助手与提示词润写共用 DeepSeek 凭据，绘图任务使用已选绘图平台。
       if (providerId === "deepseek") {
         await saveSettings(settings);
         return toPublicSettings(settings);
@@ -157,7 +157,7 @@ export const providerSettingsApi = {
     ) {
       const nextProviderId = savedProviderIds[payload.setActiveApiKeyIndex] || "duomi";
       if (nextProviderId === "deepseek") {
-        throw new Error("DeepSeek Key 仅用于 AI 润写，不能作为绘图供应商使用");
+        throw new Error("DeepSeek 用于创作助手和提示词润写，请选择绘图平台的 Key");
       }
       settings.apiKey = savedApiKeys[payload.setActiveApiKeyIndex];
       settings.providerId = nextProviderId;

@@ -130,4 +130,33 @@ describe("任务预览顶部操作", () => {
     expect(getImageHostProfiles().activeProfileId).toBe(originalDefault);
     expect(close).not.toHaveBeenCalled();
   });
+
+  it("基于当前图片继续创作时先关闭预览，再把图片交给创作助手", async () => {
+    const continueImage = vi.fn();
+    render({ onContinueImage: continueImage });
+
+    await act(async () => button("基于这张图继续").click());
+
+    expect(close).toHaveBeenCalledOnce();
+    expect(continueImage).toHaveBeenCalledExactlyOnceWith(job, image.url);
+    expect(close.mock.invocationCallOrder[0]).toBeLessThan(continueImage.mock.invocationCallOrder[0]);
+  });
+
+  it("视频结果不显示继续创作入口", () => {
+    render({
+      items: [{ url: "https://example.test/clip.mp4", alt: "预览视频", kind: "video" }],
+      onContinueImage: vi.fn()
+    });
+
+    expect(document.querySelector('button[aria-label="基于这张图继续"]')).toBeNull();
+  });
+
+  it("多版本预览把用户选择的旧版原图交给助手", async () => {
+    const onContinueImage = vi.fn();
+    const latest = { ...image, url: "https://example.test/new.png" };
+    render({ items: [image, latest], onContinueImage });
+    await openMenu("选择继续创作的版本");
+    await act(async () => item("基于 V1 继续").click());
+    expect(onContinueImage).toHaveBeenCalledExactlyOnceWith(job, image.url);
+  });
 });

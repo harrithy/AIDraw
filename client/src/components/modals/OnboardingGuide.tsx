@@ -7,6 +7,7 @@ import {
   MousePointer2,
   SlidersHorizontal,
   Sparkles,
+  WandSparkles,
   X
 } from "lucide-react";
 import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -81,6 +82,14 @@ const tourSteps = [
     body: "生成后的卡片会出现在画布中，可以放大预览、下载、重绘或拖拽整理。",
     tip: "鼠标滚轮可以缩放画布，工具栏也能排序和重置视图。",
     icon: MousePointer2
+  },
+  {
+    target: '[data-tour="canvas-agent"]',
+    placement: "bottom" as TourPlacement,
+    title: "画布创作助手",
+    body: "用自然语言让助手读取当前画布，规划好一组提示词；确认后才会加入绘图队列。",
+    tip: "也可以从任意一张成图右下角的「基于这张图继续」进入，自动带上参考图。",
+    icon: WandSparkles
   }
 ];
 

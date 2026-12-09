@@ -53,6 +53,7 @@ type WorkflowCanvasProps = {
   onDeleteJob?: (jobId: string) => void;
   onUploadLatestMedia?: (jobId: string, settings?: ImageHostSettings) => Promise<void>;
   onUseImage?: (url: string) => void;
+  onContinueImage?: (job: DrawJob, url: string) => void;
   cardPreferences: CardLayoutPreferences;
 };
 
@@ -77,6 +78,7 @@ export const WorkflowCanvas = memo(function WorkflowCanvas({
   onDeleteJob,
   onUploadLatestMedia,
   onUseImage,
+  onContinueImage,
   cardPreferences
 }: WorkflowCanvasProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -184,6 +186,7 @@ export const WorkflowCanvas = memo(function WorkflowCanvas({
                 onDelete={onDeleteJob}
                 onUploadLatestMedia={onUploadLatestMedia}
                 onUseImage={onUseImage}
+                onContinueImage={onContinueImage}
                 cardPreferences={cardPreferences}
                 onRetentionChange={onRetentionChange}
                 onHeightChange={onHeightChange}

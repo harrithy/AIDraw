@@ -3,10 +3,17 @@ import {
   DUOMI_CAPABILITIES,
   getDuomiCapabilitiesByCategory,
   getDuomiCapability,
+  getDuomiCapabilityPriceLabel,
   isDuomiCapabilitySubmittable
 } from "@/lib/duomiCapabilities";
 
 describe("多米能力注册表", () => {
+  it.each(["image.nano-banana.generate", "image.nano-banana.edit"])("%s 可提交 Nano Banana 3 并显示每次 ¥0.10", (id) => {
+    const capability = getDuomiCapability(id)!;
+    const model = "gemini-nano-banana-3";
+    expect(capability.fields.find((field) => field.key === "model")?.options).toContainEqual({ label: model, value: model });
+    expect(getDuomiCapabilityPriceLabel(capability, { model })).toBe("¥0.10/次");
+  });
   it("能力 ID 唯一且覆盖全部一级分类", () => {
     expect(DUOMI_CAPABILITIES).toHaveLength(57);
     expect(new Set(DUOMI_CAPABILITIES.map((item) => item.id)).size).toBe(DUOMI_CAPABILITIES.length);

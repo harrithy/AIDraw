@@ -21,7 +21,7 @@ describe("changelog and release announcement system", () => {
 
   it("should have valid release notes structure", () => {
     expect(INITIAL_RELEASES.length).toBeGreaterThan(0);
-    expect(LATEST_RELEASE.version).toBe("v2.0.6");
+    expect(LATEST_RELEASE.version).toBe("v2.0.7");
     expect(LATEST_RELEASE.title).toBeTruthy();
     expect(LATEST_RELEASE.items.length).toBeGreaterThan(0);
   });
@@ -43,17 +43,20 @@ describe("changelog and release announcement system", () => {
     expect(checkHasUnreadRelease()).toBe(false);
   });
 
-  it("读过上一版的用户仍能看到图片本地预览和旧图补存公告", () => {
+  it("读过上一版的用户仍能看到画布创作助手公告", () => {
     // 模拟旧版本已全部读完，新增公告不会被旧已读记录覆盖。
     INITIAL_RELEASES.slice(1).forEach((release) => markReleaseAsRead(release.version));
     expect(getUnreadReleasesCount()).toBe(1);
     expect(isReleaseRead(LATEST_RELEASE.version)).toBe(false);
-    expect(LATEST_RELEASE.title).toContain("本地预览");
-    const imageHostFeature = LATEST_RELEASE.items.find((item) => item.tag === "图床");
-    expect(imageHostFeature?.category).toBe("feature");
-    expect(imageHostFeature?.description).toContain("本地副本");
+    expect(LATEST_RELEASE.title).toContain("创作助手");
+    const modelUpdate = LATEST_RELEASE.items.find((item) => item.tag === "多米模型");
+    expect(modelUpdate?.title).toContain("gemini-nano-banana-3");
+    expect(modelUpdate?.description).toContain("¥0.10/次");
+    const agentFeature = LATEST_RELEASE.items.find((item) => item.tag === "创作助手");
+    expect(agentFeature?.category).toBe("feature");
+    expect(agentFeature?.description).toContain("确认生成");
     expect(LATEST_RELEASE.items).toContainEqual(expect.objectContaining({
-      title: "打开旧图时补存本地副本"
+      title: "从任意成图继续创作"
     }));
   });
 

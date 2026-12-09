@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowRight, Cat, Check, ChevronDown, CircleHelp, Clock, Copy, Folder, Github, Image, Images, LayoutGrid, ListFilter, LocateFixed, Maximize2, Megaphone, Moon, MoreHorizontal, RefreshCw, Search, Settings, SlidersHorizontal, Sun, Trash2, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowDown, ArrowRight, Cat, Check, ChevronDown, CircleHelp, Clock, Copy, Folder, Github, Image, Images, LayoutGrid, ListFilter, LocateFixed, Maximize2, Megaphone, Moon, MoreHorizontal, RefreshCw, Search, Settings, SlidersHorizontal, Sun, Trash2, WandSparkles, X, ZoomIn, ZoomOut } from "lucide-react";
 import type { LayoutDirection } from "../../lib/canvas";
 import type { ImageHostSettings } from "../../lib/imageHostConfig";
 import { getJobOutputImages, getJobVisualKind } from "../../lib/jobImages";
@@ -25,6 +25,7 @@ type CanvasToolbarProps = {
   onJumpToLatestOutput: () => void;
   onSortByTime: () => void;
   onOpenApiSettings: () => void;
+  onOpenAgent?: () => void;
   onOpenPersonalization: () => void;
   onOpenGuide: () => void;
   /** 打开版本更新公告弹窗 */
@@ -112,6 +113,7 @@ export function CanvasToolbar({
   onJumpToLatestOutput,
   onSortByTime,
   onOpenApiSettings,
+  onOpenAgent,
   onOpenPersonalization,
   onOpenGuide,
   onOpenAnnouncement,
@@ -656,6 +658,9 @@ export function CanvasToolbar({
           <Image size={16} strokeWidth={1.7} aria-hidden="true" />
           <strong>{generatedImageCount.toLocaleString("zh-CN")}</strong>
         </div>
+        {onOpenAgent ? <button type="button" className="toolbar-settings" onClick={onOpenAgent} title="画布创作助手" aria-label="画布创作助手" data-tour="canvas-agent">
+          <WandSparkles size={17} /><span>创作助手</span>
+        </button> : null}
         <button type="button" className="toolbar-settings" onClick={onOpenApiSettings} title="接口设置" data-tour="api-settings">
           <Settings size={16} /><span>接口设置</span>
         </button>

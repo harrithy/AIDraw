@@ -43,6 +43,9 @@ import type {
 const ApiSettingsDialog = lazy(() =>
   import("./components/modals/ApiSettingsDialog").then((module) => ({ default: module.ApiSettingsDialog }))
 );
+const CanvasAgentDialog = lazy(() =>
+  import("./components/modals/CanvasAgentDialog").then((module) => ({ default: module.CanvasAgentDialog }))
+);
 const ImagePreview = lazy(() =>
   import("./components/modals/ImagePreview").then((module) => ({ default: module.ImagePreview }))
 );
@@ -115,11 +118,18 @@ function App() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [folders, setFolders] = useState<DrawFolder[]>([]);
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
+  const [agentWindow, setAgentWindow] = useState<{ folderId: string; image: { jobId: string; url: string } | null } | null>(null);
   const activeFolderIdRef = useRef<string | null>(activeFolderId);
   activeFolderIdRef.current = activeFolderId;
   const selectActiveFolder = useCallback((folderId: string | null) => {
+    if (folderId !== activeFolderIdRef.current) setAgentWindow(null);
     activeFolderIdRef.current = folderId;
     setActiveFolderId(folderId);
+  }, []);
+  const continueWithImage = useCallback((job: DrawJob, url: string) => {
+    if (job.folderId !== activeFolderIdRef.current) return;
+    setPreviewJob(null);
+    setAgentWindow({ folderId: job.folderId, image: { jobId: job.id, url } });
   }, []);
   const [jobs, setJobs] = useState<DrawJob[]>([]);
   const [uploadedImages, setUploadedImages] = useState<UploadedImage[]>([]);
@@ -968,6 +978,7 @@ function App() {
         onDeleteJob={deleteJob}
         onUploadLatestMedia={uploadLatestJobMedia}
         onUseImage={setImageToUse}
+        onContinueImage={continueWithImage}
         cardPreferences={preferences.card}
       />
 
@@ -996,6 +1007,7 @@ function App() {
       ) : null}
 
       <CanvasToolbar
+        onOpenAgent={activeFolder ? () => setAgentWindow({ folderId: activeFolder.id, image: null }) : undefined}
         zoom={activeFolder?.canvasZoom ?? 1}
         generatedImageCount={generatedImageStats.total}
         darkMode={darkMode}
@@ -1095,6 +1107,13 @@ function App() {
         </div>
       )}
 
+      {activeFolder && agentWindow?.folderId === activeFolder.id ? (
+        <Suspense fallback={null}>
+          <CanvasAgentDialog key={activeFolder.id} folder={activeFolder} jobs={jobs} initialImage={agentWindow.image}
+            hasDeepSeek={providerSettings.savedApiKeyProviderIds.includes("deepseek")} onClose={() => setAgentWindow(null)} />
+        </Suspense>
+      ) : null}
+
       {loadedModalsRef.current.apiSettings ? (
         <Suspense fallback={null}>
           <ApiSettingsDialog
@@ -1110,6 +1129,7 @@ function App() {
         <Suspense fallback={null}>
           <ImagePreview
             job={previewJob}
+            onContinueImage={continueWithImage}
             onClose={() => setPreviewJob(null)}
             onRetry={retryDrawing}
             onEditRetry={setEditingRetryJob}

@@ -14,6 +14,7 @@ A local-first, browser-based multimodal AI workflow manager for image, video, au
 - **📁 Folder Workspaces** — Create folders by theme (character designs, backgrounds, stickers, etc.), each with its own independent canvas
 - **🧰 Multimodal Capability Registry** — Supports image, video, audio, text, and file workflows in addition to Text-to-Image and Image-to-Image
 - **📋 Task Queue Management** — Up to 30 concurrent jobs with automatic async status polling and retry for failed tasks
+- **🤖 Canvas Agent** — Plan a batch of images in natural language: the assistant reads the current canvas and selected result, previews every prompt and the estimated cost, and only queues jobs after you confirm
 - **🗺️ Infinite Canvas** — Zoomable and pannable canvas with drag-to-reorder task cards; canvas state is auto-saved
 - **🌓 Dark Mode** — Toggle between light and dark themes with persistent preference
 - **🔌 Flexible API Configuration** — Visual API settings panel compatible with any OpenAI Images-compatible service (defaults to Duomi API `gpt-image-2`)

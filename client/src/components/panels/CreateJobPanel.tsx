@@ -22,6 +22,7 @@ import {
   getDuomiCapabilitiesByCategory,
   getDuomiCapability,
   getDuomiCapabilityDefaultValues,
+  getDuomiCapabilityPriceLabel,
   isDuomiCapabilitySubmittable,
   type DuomiCapability,
   type DuomiCapabilityOutputKind
@@ -372,6 +373,7 @@ export function CreateJobPanel({
   const usesCapability = !customProvider && DUOMI_CAPABILITIES_ENABLED && apiProviderId === "duomi" && creationMode === "capability";
   const categoryCapabilities = useMemo(() => getDuomiCapabilitiesByCategory(capabilityCategory), [capabilityCategory]);
   const selectedCapability = getDuomiCapability(capabilityId) ?? categoryCapabilities[0];
+  const capabilityPriceLabel = selectedCapability ? getDuomiCapabilityPriceLabel(selectedCapability, capabilityValues) : undefined;
   const isDuomiNanoBanana = apiProviderId === "duomi" && isNanoBanana;
   const supportsNanoImageSize = !customProvider && supportsNanoBananaImageSize(model);
   const imageModelGroups = customProvider ? [{ label: customProvider.config.name, options: customProvider.config.models.map((value) => ({ label: value, value })) }] : getImageModelGroups(apiProviderId);
@@ -834,7 +836,7 @@ export function CreateJobPanel({
         category: selectedCapability.category,
         outputKind: capabilityOutputKind(selectedCapability.outputKind),
         capabilityParams: normalizedParams,
-        estimatedPriceLabel: selectedCapability.priceLabel
+        estimatedPriceLabel: capabilityPriceLabel
       });
       return;
     }
@@ -1140,7 +1142,7 @@ export function CreateJobPanel({
           <div className="duomi-summary-header flex items-center justify-between w-full flex-wrap gap-2">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="duomi-provider-tag">{selectedCapability.provider}</span>
-              <strong className="duomi-price-highlight">{selectedCapability.priceLabel}</strong>
+              <strong className="duomi-price-highlight">{capabilityPriceLabel}</strong>
               <em className="duomi-status-badge">{capabilityStatusLabel[selectedCapability.status]}</em>
             </div>
             {selectedCapability.priceNote ? <span className="duomi-price-note">{selectedCapability.priceNote}</span> : null}
