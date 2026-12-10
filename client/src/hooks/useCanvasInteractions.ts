@@ -198,12 +198,24 @@ export function useCanvasInteractions({
         x: visibleLeft + (stageRect.width - visibleLeft) / 2,
         y: visibleTop + (visibleBottom - visibleTop) / 2
       };
+      const board = stage.querySelector<HTMLElement>(".canvas-board");
+      const boardRect = board?.getBoundingClientRect();
+      const transform = board ? window.getComputedStyle(board).transform : "";
+      const renderedTransform = new DOMMatrixReadOnly(transform && transform !== "none" ? transform : undefined);
+      const boardOrigin = {
+        x: boardRect ? boardRect.left - renderedTransform.e : stageRect.left,
+        y: boardRect ? boardRect.top - renderedTransform.f : stageRect.top
+      };
       const cardElement = Array.from(stage.querySelectorAll<HTMLElement>(".job-card")).find(
         (element) => element.dataset.jobId === positionedJob.job.id
       );
+      let cardCenter = {
+        x: positionedJob.x + positionedJob.cardSize.cardWidth / 2,
+        y: positionedJob.y + positionedJob.cardSize.cardHeight / 2
+      };
 
       // 优先按当前 DOM 尺寸定位，确保展开后的 V1/V2/V3 整组版本也能完整居中。
-      if (cardElement) {
+      if (cardElement && boardRect) {
         const visualElements = [
           cardElement,
           ...cardElement.querySelectorAll<HTMLElement>(
@@ -227,28 +239,18 @@ export function useCanvasInteractions({
             bottom: Number.NEGATIVE_INFINITY
           }
         );
-        const visualCenter = {
-          x: (visualBounds.left + visualBounds.right) / 2,
-          y: (visualBounds.top + visualBounds.bottom) / 2
-        };
-        updateCanvas({
-          canvasPanX:
-            activeFolder.canvasPanX + stageRect.left + viewportCenter.x - visualCenter.x,
-          canvasPanY:
-            activeFolder.canvasPanY + stageRect.top + viewportCenter.y - visualCenter.y
-        });
-        return;
+        if (visualRects.length) {
+          // 定位可能发生在缩放过渡中，用实际绘制的矩阵把卡片中心换回画布坐标。
+          cardCenter = {
+            x: ((visualBounds.left + visualBounds.right) / 2 - boardRect.left) / renderedTransform.a,
+            y: ((visualBounds.top + visualBounds.bottom) / 2 - boardRect.top) / renderedTransform.d
+          };
+        }
       }
 
-      // 卡片尚未挂载时退回画布坐标计算。
-      const cardCenter = {
-        x: positionedJob.x + positionedJob.cardSize.cardWidth / 2,
-        y: positionedJob.y + positionedJob.cardSize.cardHeight / 2
-      };
-
       updateCanvas({
-        canvasPanX: viewportCenter.x - cardCenter.x * activeFolder.canvasZoom,
-        canvasPanY: viewportCenter.y - cardCenter.y * activeFolder.canvasZoom
+        canvasPanX: stageRect.left + viewportCenter.x - boardOrigin.x - cardCenter.x * activeFolder.canvasZoom,
+        canvasPanY: stageRect.top + viewportCenter.y - boardOrigin.y - cardCenter.y * activeFolder.canvasZoom
       });
     },
     [activeFolder, updateCanvas]

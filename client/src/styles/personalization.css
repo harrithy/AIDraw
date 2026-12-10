@@ -9,7 +9,7 @@
 
 .app-shell.ui-toolbar-top-center .floating-toolbar {
   right: auto;
-  left: calc((100vw + var(--ui-sidebar-width, 292px)) / 2);
+  left: calc((100% + var(--ui-sidebar-width, 292px)) / 2);
   transform: translateX(-50%);
 }
 

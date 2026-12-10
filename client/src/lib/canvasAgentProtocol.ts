@@ -1,6 +1,10 @@
 /** 前后端共用的画布工具协议。工具清单由同源接口提供，模型只能操作当前画布。 */
 export const MAX_AGENT_IMAGES = 8;
 export const MAX_AGENT_PROMPT = 2000;
+export const MAX_AGENT_INPUT_CHARS = 6000;
+export const MAX_AGENT_HISTORY_TURNS = 2;
+export const MAX_AGENT_OUTPUT_TOKENS = 4096;
+export const DEEPSEEK_CHAT_MESSAGE_LIMIT = 16;
 export const agentSizes = ["auto", "1:1", "3:2", "2:3", "16:9", "9:16"] as const;
 
 export const canvasAgentTools = [

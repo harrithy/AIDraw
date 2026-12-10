@@ -37,7 +37,10 @@ describe("DeepSeek 代理的画布工具模式", () => {
 
   beforeEach(() => {
     fetchMock = vi.fn(async () => new Response(
-      JSON.stringify({ choices: [{ message: { role: "assistant", content: "好的" } }] }),
+      JSON.stringify({
+        choices: [{ message: { role: "assistant", content: "好的" } }],
+        usage: { prompt_tokens: 840, completion_tokens: 31, total_tokens: 871 }
+      }),
       { status: 200, headers: { "Content-Type": "application/json" } }
     ));
     vi.stubGlobal("fetch", fetchMock);
@@ -69,6 +72,7 @@ describe("DeepSeek 代理的画布工具模式", () => {
     const result = await call(payload({ messages: validHistory }));
 
     expect(result.status).toBe(200);
+    expect(result.payload.usage).toEqual({ prompt_tokens: 840, completion_tokens: 31, total_tokens: 871 });
     expect(fetchMock).toHaveBeenCalledOnce();
     const upstream = upstreamBody();
     expect(upstream.tools).toEqual(canvasAgentTools);

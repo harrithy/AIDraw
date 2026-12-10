@@ -1082,7 +1082,7 @@
 }
 
 .app-shell .composer-panel {
-  width: min(var(--ui-composer-width, 760px), calc(100vw - 36px));
+  width: min(var(--ui-composer-width, 760px), calc(var(--canvas-viewport-width, 100vw) - 36px));
 }
 
 .app-shell.sidebar-closed.ui-composer-bottom-left .composer-panel,

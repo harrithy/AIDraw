@@ -11,6 +11,7 @@ type JobResultContentProps = {
   job: DrawJob;
   onPreviewOpenChange?: (open: boolean) => void;
   onUseImage?: (url: string) => void;
+  agentImageUrl?: string;
 } & JobPreviewOperations;
 
 const assetKindLabel: Record<GeneratedAssetKind, string> = {
@@ -59,8 +60,9 @@ const formatOutputData = (value: unknown) => {
 };
 
 /** 渲染单个图片或视频结果。 */
-const MediaAsset = ({ asset, index, onPreview, onContinue }: {
+const MediaAsset = ({ asset, index, onPreview, onContinue, selected }: {
   asset: GeneratedAsset; index: number; onPreview: (asset: GeneratedAsset) => void; onContinue?: (url: string) => void;
+  selected?: boolean;
 }) => {
   const name = getAssetName(asset, index);
 
@@ -91,7 +93,7 @@ const MediaAsset = ({ asset, index, onPreview, onContinue }: {
             >
               <Maximize2 size={15} aria-hidden="true" />
             </button>
-            {onContinue ? <ContinueImageButton onClick={() => onContinue(asset.url!)} /> : null}
+            {onContinue ? <ContinueImageButton selected={selected} onClick={() => onContinue(asset.url!)} /> : null}
           </>
         )}
       </div>
@@ -134,7 +136,7 @@ const AttachmentAsset = ({ asset, index }: { asset: GeneratedAsset; index: numbe
  * 统一显示图片、视频、音频、文件、文本和结构化任务结果。
  * 新任务优先读取 outputAssets，旧任务继续兼容 outputImageUrl(s)。
  */
-export const JobResultContent = memo(function JobResultContent({ job, onPreviewOpenChange, onUseImage, ...operations }: JobResultContentProps) {
+export const JobResultContent = memo(function JobResultContent({ job, onPreviewOpenChange, onUseImage, agentImageUrl, ...operations }: JobResultContentProps) {
   const [previewAsset, setPreviewAsset] = useState<GeneratedAsset | null>(null);
   useEffect(() => {
     onPreviewOpenChange?.(Boolean(previewAsset?.url));
@@ -158,6 +160,7 @@ export const JobResultContent = memo(function JobResultContent({ job, onPreviewO
               asset={asset}
               index={index}
               onPreview={setPreviewAsset}
+              selected={Boolean(asset.url && asset.url.trim() === agentImageUrl)}
               onContinue={operations.onContinueImage ? (url) => operations.onContinueImage?.(job, url) : undefined}
             />
           ))}

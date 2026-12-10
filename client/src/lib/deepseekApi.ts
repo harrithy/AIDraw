@@ -6,6 +6,8 @@ export type DeepSeekModel = "deepseek-v4-pro" | "deepseek-v4-flash" | "deepseek-
 export const DEEPSEEK_DEFAULT_MODEL: DeepSeekModel = "deepseek-v4-pro";
 
 export const DEEPSEEK_VISION_MODEL: DeepSeekModel = "deepseek-v4-flash-vision-exp";
+/** 官方继续接受视觉模型别名，并由 Flash 提供 1M tokens 的上下文窗口。 */
+export const DEEPSEEK_VISION_CONTEXT_WINDOW = "1M tokens";
 
 export const DEEPSEEK_MODEL_LABELS: Record<DeepSeekModel, string> = {
   "deepseek-v4-pro": "deepseek-v4-pro（质量优先）",

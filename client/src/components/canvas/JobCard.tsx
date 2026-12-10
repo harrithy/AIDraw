@@ -73,6 +73,7 @@ type JobCardProps = {
   onUploadLatestMedia?: (jobId: string, settings?: ImageHostSettings) => Promise<void>;
   onUseImage?: (url: string) => void;
   onContinueImage?: (job: DrawJob, url: string) => void;
+  agentImageUrl?: string;
   cardPreferences: CardLayoutPreferences;
   /** 有展开内容或未结束的交互时，避免视口裁剪卸载卡片。 */
   onRetentionChange?: (jobId: string, retain: boolean) => void;
@@ -108,6 +109,7 @@ export const JobCard = memo(function JobCard({
   onUploadLatestMedia,
   onUseImage,
   onContinueImage,
+  agentImageUrl,
   cardPreferences,
   onRetentionChange,
   onHeightChange
@@ -712,7 +714,8 @@ export const JobCard = memo(function JobCard({
             outputAssets 只保存最新一次的资产，直接用 JobResultContent 会丢掉旧版对比。 */}
         {hasRichResult && !(isRichMediaOnly && hasMultipleVersions) ? (
           <JobResultContent job={job} onPreviewOpenChange={setResultPreviewOpen} onRetry={onRetry} onEditRetry={onEditRetry}
-            onDelete={onDelete} onUploadLatestMedia={onUploadLatestMedia} onUseImage={onUseImage} onContinueImage={onContinueImage} />
+            onDelete={onDelete} onUploadLatestMedia={onUploadLatestMedia} onUseImage={onUseImage}
+            onContinueImage={onContinueImage} agentImageUrl={agentImageUrl} />
         ) : currentImageUrl ? (
           hasMultipleVersions ? (
             <div className="job-image-comparison">
@@ -735,7 +738,7 @@ export const JobCard = memo(function JobCard({
                       )}
                       <span>{isLatest ? "当前" : "上一版"} · V{versionNumber}</span>
                     </button>
-                    {!isMediaVideo && onContinueImage ? <ContinueImageButton onClick={() => onContinueImage(job, imageUrl)} /> : null}
+                    {!isMediaVideo && onContinueImage ? <ContinueImageButton selected={agentImageUrl === imageUrl} onClick={() => onContinueImage(job, imageUrl)} /> : null}
                   </div>
                 );
               })}
@@ -749,7 +752,7 @@ export const JobCard = memo(function JobCard({
                   <RetryingImage key={currentImageUrl} src={currentImageUrl} alt={job.prompt} />
                 )}
               </button>
-              {!isCurrentVideo && onContinueImage ? <ContinueImageButton onClick={() => onContinueImage(job, currentImageUrl)} /> : null}
+              {!isCurrentVideo && onContinueImage ? <ContinueImageButton selected={agentImageUrl === currentImageUrl} onClick={() => onContinueImage(job, currentImageUrl)} /> : null}
             </>
           )
         ) : (

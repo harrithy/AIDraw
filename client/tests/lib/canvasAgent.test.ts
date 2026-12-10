@@ -46,8 +46,8 @@ const toolCall = (id: string, name: string, args: unknown) => ({
   function: { name, arguments: JSON.stringify(args) }
 });
 
-const chatResponse = (message: unknown, status = 200) =>
-  new Response(JSON.stringify({ choices: [{ message }] }), {
+const chatResponse = (message: unknown, status = 200, usage?: { prompt_tokens: unknown }) =>
+  new Response(JSON.stringify({ choices: [{ message }], usage }), {
     status,
     headers: { "Content-Type": "application/json" }
   });
@@ -96,10 +96,12 @@ describe("画布助手运行循环", () => {
   it("没有 DeepSeek Key 时用本地演示把每行输入变成一条提示词", async () => {
     mocks.getSettings.mockResolvedValue(settings({ apiKey: "" }));
     const onTool = vi.fn();
+    const onUsage = vi.fn();
 
-    const result = await runCanvasAgent(baseArgs({ request: "一只猫\n一只狗", onTool }));
+    const result = await runCanvasAgent(baseArgs({ request: "一只猫\n一只狗", onTool, onUsage }));
 
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(onUsage).not.toHaveBeenCalled();
     expect(result.text).toBe("请核对本次绘图任务。");
     expect(result.plan?.prompts).toEqual(["一只猫", "一只狗"]);
     expect(result.plan?.target).toEqual({ model: "gpt-image-2", provider: "mock", customProviderId: undefined, unitPrice: 0 });
@@ -116,19 +118,25 @@ describe("画布助手运行循环", () => {
     mocks.listJobs.mockResolvedValue([
       { id: "job-1", prompt: "参考图", status: "completed" }
     ] as DrawJob[]);
+    const onUsage = vi.fn();
     fetchMock
-      .mockResolvedValueOnce(chatResponse({ role: "assistant", content: null, tool_calls: [readToolCall()] }))
-      .mockResolvedValueOnce(chatResponse({ role: "assistant", content: null, tool_calls: [createToolCall(["猫", "狗"], "16:9")] }));
+      .mockResolvedValueOnce(chatResponse({ role: "assistant", content: null, tool_calls: [readToolCall()] }, 200, { prompt_tokens: 420 }))
+      .mockResolvedValueOnce(chatResponse({ role: "assistant", content: null, tool_calls: [createToolCall(["猫", "狗"], "16:9")] }, 200, { prompt_tokens: 980 }));
 
-    const result = await runCanvasAgent(baseArgs({ source, request: "参考这张图做两版", onTool: vi.fn() }));
+    const result = await runCanvasAgent(baseArgs({ source, request: "参考这张图做两版", onUsage }));
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(onUsage.mock.calls).toEqual([
+      [{ messageCount: 2, promptTokens: 420 }],
+      [{ messageCount: 4, promptTokens: 980 }]
+    ]);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/deepseek-chat");
     const firstBody = JSON.parse(String(init?.body));
     expect(firstBody.canvasAgent).toBe(true);
     expect(firstBody.model).toBe(DEEPSEEK_VISION_MODEL);
     expect(firstBody.stream).toBe(false);
+    expect(firstBody.max_tokens).toBe(4096);
     expect(firstBody.thinking).toEqual({ type: "disabled" });
     // 工具清单由同源代理注入，浏览器只声明这次对话开启画布工具。
     expect(firstBody.tools).toBeUndefined();
@@ -152,6 +160,16 @@ describe("画布助手运行循环", () => {
     expect(result.plan?.size).toBe("16:9");
     expect(result.plan?.source).toEqual(source);
     expect(result.plan?.target.provider).toBe("duomi");
+  });
+
+  it("模型没有报告有效输入 token 时仍提供实际请求消息数", async () => {
+    mocks.getSettings.mockResolvedValue(settingsWithDeepSeek());
+    fetchMock.mockResolvedValueOnce(chatResponse({ role: "assistant", content: "当前画布是空的。" }, 200, { prompt_tokens: "未知" }));
+    const onUsage = vi.fn();
+
+    await runCanvasAgent(baseArgs({ onUsage }));
+
+    expect(onUsage).toHaveBeenCalledExactlyOnceWith({ messageCount: 2, promptTokens: undefined });
   });
 
   it("本地图片地址不会作为 image_url 发给模型，且不会用于支持远程读取的绘图服务", async () => {

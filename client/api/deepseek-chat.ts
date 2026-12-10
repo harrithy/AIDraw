@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { isCrossSiteRequest, isRateLimited } from "./_requestGuard.js";
-import { canvasAgentTools, isCanvasToolRequest, isCanvasToolResult, isRecord } from "../src/lib/canvasAgentProtocol.js";
+import { canvasAgentTools, DEEPSEEK_CHAT_MESSAGE_LIMIT, isCanvasToolRequest, isCanvasToolResult, isRecord } from "../src/lib/canvasAgentProtocol.js";
 
 /**
  * DeepSeek 官方 Chat Completions API 的同源代理。
@@ -13,7 +13,6 @@ import { canvasAgentTools, isCanvasToolRequest, isCanvasToolResult, isRecord } f
 const DEEPSEEK_CHAT_URL = "https://api.deepseek.com/chat/completions";
 const REQUEST_TIMEOUT_MS = 55 * 1000;
 const MAX_BODY_BYTES = 256 * 1024;
-const MAX_MESSAGES = 16;
 const MAX_CONTENT_CHARS = 100_000;
 const ALLOWED_MODELS = new Set(["deepseek-v4-pro", "deepseek-v4-flash", "deepseek-v4-flash-vision-exp"]);
 
@@ -159,14 +158,14 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   if (
     !Array.isArray(messages) ||
     messages.length === 0 ||
-    messages.length > MAX_MESSAGES ||
+    messages.length > DEEPSEEK_CHAT_MESSAGE_LIMIT ||
     !messages.every((message) => isChatMessage(message) || (useCanvasTools && (isCanvasToolRequest(message) || isCanvasToolResult(message)))) ||
     (useCanvasTools && !isCompleteToolHistory(messages))
   ) {
     sendJson(res, 400, {
       error: useCanvasTools
-        ? "messages 格式不正确：需为 1-16 条消息，且工具调用与回执必须一一对应"
-        : "messages 格式不正确，需为 1-16 条 role/content 消息"
+        ? `messages 格式不正确：需为 1-${DEEPSEEK_CHAT_MESSAGE_LIMIT} 条消息，且工具调用与回执必须一一对应`
+        : `messages 格式不正确，需为 1-${DEEPSEEK_CHAT_MESSAGE_LIMIT} 条 role/content 消息`
     });
     return;
   }

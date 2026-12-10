@@ -3,7 +3,7 @@ import { jobsApi } from "./api/jobsApi";
 import { assertRemoteImageUrls } from "./api/jobValidation";
 import type { CustomProviderConfig } from "./customProviders";
 import {
-  agentSizes, isCanvasToolRequest, isRecord, MAX_AGENT_IMAGES, MAX_AGENT_PROMPT,
+  agentSizes, DEEPSEEK_CHAT_MESSAGE_LIMIT, isCanvasToolRequest, isRecord, MAX_AGENT_IMAGES, MAX_AGENT_OUTPUT_TOKENS, MAX_AGENT_PROMPT,
   type CanvasChatMessage, type CanvasModelReply, type CanvasToolCall, type CanvasToolName
 } from "./canvasAgentProtocol";
 import { DEEPSEEK_VISION_MODEL, getDeepSeekApiKey } from "./deepseekApi";
@@ -16,6 +16,7 @@ import type { StoredSettings } from "./providers/types";
 import { getSettings } from "./storage/settings";
 
 export type CanvasImage = { jobId: string; url: string; prompt: string; version: number };
+export type CanvasImageSelection = Pick<CanvasImage, "jobId" | "url">;
 type AgentSize = typeof agentSizes[number];
 type ImageTarget = {
   model: string; provider: ImageProviderId; customProviderId?: string;
@@ -26,6 +27,7 @@ export type CanvasPlan = {
   prompts: string[]; size: AgentSize;
 };
 export type AgentTurn = { text: string; plan?: CanvasPlan };
+export type CanvasAgentUsage = { messageCount: number; promptTokens?: number };
 type ToolActivity = (name: CanvasToolName, detail: string) => void;
 
 /** 合并旧版的成图历史和多模态任务的图片资产，选择始终绑定具体 URL。 */
@@ -75,16 +77,29 @@ const systemPrompt = [
 ].join("\n");
 
 /** 使用兼容 Chat Completions 的原生工具调用，回传 tool_call_id 让模型决定下一步。 */
-async function callModel(apiKey: string, messages: CanvasChatMessage[], signal: AbortSignal): Promise<CanvasModelReply> {
+async function callModel(
+  apiKey: string, messages: CanvasChatMessage[], signal: AbortSignal,
+  onUsage?: (usage: CanvasAgentUsage) => void
+): Promise<CanvasModelReply> {
   const response = await fetch("/api/deepseek-chat", {
     method: "POST", headers: { "Content-Type": "application/json" }, signal,
-    body: JSON.stringify({ apiKey, model: DEEPSEEK_VISION_MODEL, canvasAgent: true, messages, thinking: { type: "disabled" }, max_tokens: 4096, stream: false })
+    body: JSON.stringify({
+      apiKey, model: DEEPSEEK_VISION_MODEL, canvasAgent: true, messages,
+      thinking: { type: "disabled" }, max_tokens: MAX_AGENT_OUTPUT_TOKENS, stream: false
+    })
   });
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     const reason = body?.error?.message ?? body?.error ?? body?.message;
     throw new Error(typeof reason === "string" ? reason : `DeepSeek 请求失败（HTTP ${response.status}）`);
   }
+  signal.throwIfAborted();
+  // 模型返回的是这一次请求的输入用量，包含工具往返中追加给模型的消息。
+  const promptTokens: unknown = body?.usage?.prompt_tokens;
+  onUsage?.({
+    messageCount: messages.length,
+    promptTokens: typeof promptTokens === "number" && Number.isSafeInteger(promptTokens) && promptTokens >= 0 ? promptTokens : undefined
+  });
   const reply: unknown = body?.choices?.[0]?.message;
   if (isCanvasToolRequest(reply)) {
     return { role: "assistant", content: reply.content, tool_calls: reply.tool_calls };
@@ -118,9 +133,10 @@ function parsePlan(args: Record<string, unknown>, folderId: string, source: Canv
   return { folderId, source, target, call, prompts: prompts.map((item) => item.trim()), size: size as AgentSize };
 }
 
-export async function runCanvasAgent({ folder, source, request, history, signal, onTool }: {
+export async function runCanvasAgent({ folder, source, request, history, signal, onTool, onUsage }: {
   folder: Pick<DrawFolder, "id" | "name">; source: CanvasImage | null; request: string;
   history: CanvasChatMessage[]; signal: AbortSignal; onTool: ToolActivity;
+  onUsage?: (usage: CanvasAgentUsage) => void;
 }): Promise<AgentTurn> {
   const settings = await getSettings();
   const apiKey = getDeepSeekApiKey(settings);
@@ -131,9 +147,9 @@ export async function runCanvasAgent({ folder, source, request, history, signal,
     { role: "user", content: visualUrl ? [{ type: "text", text: request }, { type: "image_url", image_url: { url: visualUrl } }] : request }
   ];
   // 每轮仅开放有限次工具往返，错误的模型参数会回传给模型修正。
-  for (let round = 0; round < 4 && messages.length <= 16; round += 1) {
+  for (let round = 0; round < 4 && messages.length <= DEEPSEEK_CHAT_MESSAGE_LIMIT; round += 1) {
     signal.throwIfAborted();
-    const reply = apiKey ? await callModel(apiKey, messages, signal) : demoReply(request, round);
+    const reply = apiKey ? await callModel(apiKey, messages, signal, onUsage) : demoReply(request, round);
     signal.throwIfAborted();
     if (!reply.tool_calls?.length) return { text: reply.content ?? "" };
     messages.push(reply);

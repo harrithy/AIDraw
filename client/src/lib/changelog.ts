@@ -27,6 +27,39 @@ export const READ_RELEASES_STORAGE_KEY = "aidraw-read-releases-list";
  */
 export const INITIAL_RELEASES: ReleaseNote[] = [
   {
+    version: "v2.0.8",
+    title: "创作助手侧栏与上下文用量",
+    date: "2026-12-10",
+    badge: "✨ 最新版本",
+    summary: "创作助手移到工作台内，选图、讨论和确认生成都可以在画布旁完成。侧栏顶部新增「上下文」，可查看历史轮数和模型输入用量。",
+    items: [
+      {
+        category: "improvement",
+        title: "边看画布边创作",
+        description: "桌面端的创作助手在画布右侧，窄屏时在画布下方。收起后再打开，同一文件夹的对话、草稿和待确认方案都还在。",
+        tag: "创作助手"
+      },
+      {
+        category: "feature",
+        title: "查看上下文和输入用量",
+        description: "展开「上下文」可查看 DeepSeek Flash 的 1M tokens 模型窗口、请求消息数和输入输出上限。助手每次携带最近 2 轮已结束的对话和当前要求，调用后显示接口回执中的实际输入 tokens。",
+        tag: "上下文"
+      },
+      {
+        category: "improvement",
+        title: "在画布上定位参考图和结果",
+        description: "选作参考的成图会在画布上标记，确认区会显示本次使用的版本。生成后可在助手里查看任务状态，点击任务定位到画布。",
+        tag: "画布联动"
+      },
+      {
+        category: "fix",
+        title: "修复缩放时的定位偏移",
+        description: "缩放过渡期间点击定位时，卡片会按当前画布尺寸移动到可视区域。",
+        tag: "画布"
+      }
+    ]
+  },
+  {
     version: "v2.0.7",
     title: "画布创作助手与多米 Nano Banana 3",
     date: "2026-12-09",

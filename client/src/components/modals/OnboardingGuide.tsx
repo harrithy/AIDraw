@@ -87,8 +87,8 @@ const tourSteps = [
     target: '[data-tour="canvas-agent"]',
     placement: "bottom" as TourPlacement,
     title: "画布创作助手",
-    body: "用自然语言让助手读取当前画布，规划好一组提示词；确认后才会加入绘图队列。",
-    tip: "也可以从任意一张成图右下角的「基于这张图继续」进入，自动带上参考图。",
+    body: "打开工作台里的助手面板，可以边看画布边讨论。确认助手拟好的方案后，任务会加入绘图队列。",
+    tip: "点击成图上的「基于这张图继续」可带上该版本。生成后，在助手里点击任务即可定位到画布。",
     icon: WandSparkles
   }
 ];

@@ -21,7 +21,7 @@ describe("changelog and release announcement system", () => {
 
   it("should have valid release notes structure", () => {
     expect(INITIAL_RELEASES.length).toBeGreaterThan(0);
-    expect(LATEST_RELEASE.version).toBe("v2.0.7");
+    expect(LATEST_RELEASE.version).toBe("v2.0.8");
     expect(LATEST_RELEASE.title).toBeTruthy();
     expect(LATEST_RELEASE.items.length).toBeGreaterThan(0);
   });
@@ -43,21 +43,17 @@ describe("changelog and release announcement system", () => {
     expect(checkHasUnreadRelease()).toBe(false);
   });
 
-  it("读过上一版的用户仍能看到画布创作助手公告", () => {
+  it("读过 v2.0.7 的用户仍能看到创作侧栏与上下文公告", () => {
     // 模拟旧版本已全部读完，新增公告不会被旧已读记录覆盖。
     INITIAL_RELEASES.slice(1).forEach((release) => markReleaseAsRead(release.version));
     expect(getUnreadReleasesCount()).toBe(1);
+    expect(isReleaseRead("v2.0.7")).toBe(true);
     expect(isReleaseRead(LATEST_RELEASE.version)).toBe(false);
-    expect(LATEST_RELEASE.title).toContain("创作助手");
-    const modelUpdate = LATEST_RELEASE.items.find((item) => item.tag === "多米模型");
-    expect(modelUpdate?.title).toContain("gemini-nano-banana-3");
-    expect(modelUpdate?.description).toContain("¥0.10/次");
-    const agentFeature = LATEST_RELEASE.items.find((item) => item.tag === "创作助手");
-    expect(agentFeature?.category).toBe("feature");
-    expect(agentFeature?.description).toContain("确认生成");
-    expect(LATEST_RELEASE.items).toContainEqual(expect.objectContaining({
-      title: "从任意成图继续创作"
-    }));
+    expect(LATEST_RELEASE.title).toBe("创作助手侧栏与上下文用量");
+    expect(LATEST_RELEASE.items.find((item) => item.tag === "创作助手")?.description).toContain("画布右侧");
+    const contextUpdate = LATEST_RELEASE.items.find((item) => item.tag === "上下文");
+    expect(contextUpdate?.description).toContain("最近 2 轮");
+    expect(contextUpdate?.description).toContain("实际输入 tokens");
   });
 
   it("should accumulate and preserve historical releases in local storage", () => {

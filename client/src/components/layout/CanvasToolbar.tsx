@@ -26,6 +26,7 @@ type CanvasToolbarProps = {
   onSortByTime: () => void;
   onOpenApiSettings: () => void;
   onOpenAgent?: () => void;
+  agentOpen?: boolean;
   onOpenPersonalization: () => void;
   onOpenGuide: () => void;
   /** 打开版本更新公告弹窗 */
@@ -114,6 +115,7 @@ export function CanvasToolbar({
   onSortByTime,
   onOpenApiSettings,
   onOpenAgent,
+  agentOpen = false,
   onOpenPersonalization,
   onOpenGuide,
   onOpenAnnouncement,
@@ -658,8 +660,10 @@ export function CanvasToolbar({
           <Image size={16} strokeWidth={1.7} aria-hidden="true" />
           <strong>{generatedImageCount.toLocaleString("zh-CN")}</strong>
         </div>
-        {onOpenAgent ? <button type="button" className="toolbar-settings" onClick={onOpenAgent} title="画布创作助手" aria-label="画布创作助手" data-tour="canvas-agent">
-          <WandSparkles size={17} /><span>创作助手</span>
+        {onOpenAgent ? <button type="button" id="canvas-agent-toggle" className="toolbar-settings canvas-agent-toggle" onClick={onOpenAgent}
+          title={agentOpen ? "收起画布创作助手" : "打开画布创作助手"} aria-label="画布创作助手"
+          aria-expanded={agentOpen} aria-controls="canvas-agent-panel" data-tour="canvas-agent">
+          <WandSparkles size={17} aria-hidden="true" /><span>创作助手</span>
         </button> : null}
         <button type="button" className="toolbar-settings" onClick={onOpenApiSettings} title="接口设置" data-tour="api-settings">
           <Settings size={16} /><span>接口设置</span>

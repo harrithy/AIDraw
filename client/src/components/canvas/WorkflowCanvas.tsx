@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type PointerEventHandler } from "react";
 import { useCanvasViewport } from "../../hooks/useCanvasViewport";
 import { type PositionedJob } from "../../lib/canvas";
+import type { CanvasImageSelection } from "../../lib/canvasAgent";
 import { getCanvasLinks, getVisibleCanvasJobs, getVisibleCanvasLinks } from "../../lib/canvasVisibility";
 import type { ImageHostSettings } from "../../lib/imageHostConfig";
 import type { CardLayoutPreferences } from "../../lib/uiPreferences";
@@ -54,6 +55,7 @@ type WorkflowCanvasProps = {
   onUploadLatestMedia?: (jobId: string, settings?: ImageHostSettings) => Promise<void>;
   onUseImage?: (url: string) => void;
   onContinueImage?: (job: DrawJob, url: string) => void;
+  agentSelection?: CanvasImageSelection | null;
   cardPreferences: CardLayoutPreferences;
 };
 
@@ -79,6 +81,7 @@ export const WorkflowCanvas = memo(function WorkflowCanvas({
   onUploadLatestMedia,
   onUseImage,
   onContinueImage,
+  agentSelection,
   cardPreferences
 }: WorkflowCanvasProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -187,6 +190,7 @@ export const WorkflowCanvas = memo(function WorkflowCanvas({
                 onUploadLatestMedia={onUploadLatestMedia}
                 onUseImage={onUseImage}
                 onContinueImage={onContinueImage}
+                agentImageUrl={agentSelection?.jobId === job.id ? agentSelection.url : undefined}
                 cardPreferences={cardPreferences}
                 onRetentionChange={onRetentionChange}
                 onHeightChange={onHeightChange}

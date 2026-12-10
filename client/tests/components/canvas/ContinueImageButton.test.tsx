@@ -40,6 +40,12 @@ describe("基于这张图继续按钮", () => {
     expect(button().type).toBe("button");
   });
 
+  it("选中的成图标记为当前参考图", () => {
+    act(() => root.render(<ContinueImageButton onClick={onClick} selected />));
+    expect(button().getAttribute("aria-current")).toBe("true");
+    expect(button().textContent).toBe("当前参考图");
+  });
+
   it("指针按下不冒泡给画布拖拽，点击只触发一次回调", () => {
     act(() => {
       button().dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));

@@ -34,7 +34,7 @@ describe("CanvasToolbar 创作助手入口", () => {
     vi.restoreAllMocks();
   });
 
-  const render = (onOpenAgent?: () => void) => {
+  const render = (onOpenAgent?: () => void, agentOpen = false) => {
     act(() => {
       root.render(
         <CanvasToolbar
@@ -50,6 +50,7 @@ describe("CanvasToolbar 创作助手入口", () => {
           onSortByName={() => {}}
           onOpenApiSettings={() => {}}
           onOpenAgent={onOpenAgent}
+          agentOpen={agentOpen}
           onOpenPersonalization={() => {}}
           onOpenGuide={() => {}}
           onToggleTheme={() => {}}
@@ -71,10 +72,15 @@ describe("CanvasToolbar 创作助手入口", () => {
 
     const button = agentButton()!;
     expect(button.textContent).toContain("创作助手");
-    expect(button.title).toBe("画布创作助手");
+    expect(button.title).toBe("打开画布创作助手");
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(button.getAttribute("aria-controls")).toBe("canvas-agent-panel");
 
     act(() => button.click());
     expect(openAgent).toHaveBeenCalledOnce();
+    render(openAgent, true);
+    expect(button.title).toBe("收起画布创作助手");
+    expect(button.getAttribute("aria-expanded")).toBe("true");
   });
 
   it("没有激活文件夹时不渲染创作助手入口", () => {

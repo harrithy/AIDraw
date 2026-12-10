@@ -26,6 +26,7 @@ import { useCanvasInteractions } from "./hooks/useCanvasInteractions";
 import { useUiPreferences } from "./hooks/useUiPreferences";
 import { usePageImageDrop, type ImageDropTarget } from "./hooks/usePageImageDrop";
 import { BOARD_PADDING, calculateLayoutPositions, getPositionedJobs, type LayoutDirection, type PositionedJob } from "./lib/canvas";
+import type { CanvasImageSelection } from "./lib/canvasAgent";
 import { areJobSnapshotsEqual, getLatestOutputTime, isSameProviderSettings, isSameQueue } from "./lib/appSnapshots";
 import { getJobOutputImages } from "./lib/jobImages";
 import { getGeneratedImageStats } from "./lib/generatedImageStats";
@@ -43,8 +44,8 @@ import type {
 const ApiSettingsDialog = lazy(() =>
   import("./components/modals/ApiSettingsDialog").then((module) => ({ default: module.ApiSettingsDialog }))
 );
-const CanvasAgentDialog = lazy(() =>
-  import("./components/modals/CanvasAgentDialog").then((module) => ({ default: module.CanvasAgentDialog }))
+const CanvasAgentPanel = lazy(() =>
+  import("./components/panels/CanvasAgentPanel").then((module) => ({ default: module.CanvasAgentPanel }))
 );
 const ImagePreview = lazy(() =>
   import("./components/modals/ImagePreview").then((module) => ({ default: module.ImagePreview }))
@@ -118,19 +119,35 @@ function App() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [folders, setFolders] = useState<DrawFolder[]>([]);
   const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
-  const [agentWindow, setAgentWindow] = useState<{ folderId: string; image: { jobId: string; url: string } | null } | null>(null);
+  const [agentDock, setAgentDock] = useState<{ folderId: string; open: boolean; image: CanvasImageSelection | null } | null>(null);
   const activeFolderIdRef = useRef<string | null>(activeFolderId);
   activeFolderIdRef.current = activeFolderId;
   const selectActiveFolder = useCallback((folderId: string | null) => {
-    if (folderId !== activeFolderIdRef.current) setAgentWindow(null);
+    if (folderId !== activeFolderIdRef.current) setAgentDock(null);
     activeFolderIdRef.current = folderId;
     setActiveFolderId(folderId);
+  }, []);
+  const toggleAgentPanel = useCallback(() => {
+    const folderId = activeFolderIdRef.current;
+    if (!folderId) return;
+    setAgentDock((current) => current?.folderId === folderId
+      ? { ...current, open: !current.open }
+      : { folderId, open: true, image: null });
+  }, []);
+  const collapseAgentPanel = useCallback(() => {
+    setAgentDock((current) => current && { ...current, open: false });
+    document.getElementById("canvas-agent-toggle")?.focus({ preventScroll: true });
+  }, []);
+  const selectAgentImage = useCallback((image: CanvasImageSelection | null) => {
+    const folderId = activeFolderIdRef.current;
+    if (!folderId) return;
+    setAgentDock({ folderId, open: true, image: image ? { jobId: image.jobId, url: image.url } : null });
   }, []);
   const continueWithImage = useCallback((job: DrawJob, url: string) => {
     if (job.folderId !== activeFolderIdRef.current) return;
     setPreviewJob(null);
-    setAgentWindow({ folderId: job.folderId, image: { jobId: job.id, url } });
-  }, []);
+    selectAgentImage({ jobId: job.id, url: url.trim() });
+  }, [selectAgentImage]);
   const [jobs, setJobs] = useState<DrawJob[]>([]);
   const [uploadedImages, setUploadedImages] = useState<UploadedImage[]>([]);
   const [isImageLibraryLoading, setIsImageLibraryLoading] = useState(false);
@@ -234,6 +251,7 @@ function App() {
   }, [onboardingOpen]);
 
   const activeFolder = folders.find((folder) => folder.id === activeFolderId) ?? null;
+  const agentOpen = Boolean(activeFolder && agentDock?.folderId === activeFolder.id && agentDock.open);
   const jobsRef = useRef(jobs);
   jobsRef.current = jobs;
   const activeFolderRef = useRef(activeFolder);
@@ -941,7 +959,7 @@ function App() {
   return (
     <main
       ref={appRef}
-      className={`app-shell${darkMode ? " dark" : ""}${animeMode ? " anime-theme" : ""}${editingRetryJob ? " reference-editing" : ""} ${leftOpen ? "sidebar-open" : "sidebar-closed"} ui-toolbar-${preferences.page.toolbarPosition} ui-composer-${preferences.page.composerPosition}`}
+      className={`app-shell${darkMode ? " dark" : ""}${animeMode ? " anime-theme" : ""}${editingRetryJob ? " reference-editing" : ""}${agentOpen ? " canvas-agent-open" : ""} ${leftOpen ? "sidebar-open" : "sidebar-closed"} ui-toolbar-${preferences.page.toolbarPosition} ui-composer-${preferences.page.composerPosition}`}
       style={appStyle}
     >
       {isPageImageDragging ? (
@@ -951,166 +969,183 @@ function App() {
           <span>{editingRetryJob ? "添加到当前编辑任务的参考图" : activeFolder ? "添加到当前创作的参考图" : "请先创建或选择一个文件夹"}</span>
         </div>
       ) : null}
-      <WorkflowCanvas
-        activeFolder={activeFolder}
-        boardSize={boardSize}
-        isDragging={Boolean(canvasDrag || cardDrag)}
-        isCanvasDragging={Boolean(canvasDrag)}
-        isLoading={isLoading}
-        onStartCreating={() => {
-          // 空工作区引导创建文件夹；有文件夹时展开面板并聚焦提示词。
-          updatePreferences((current) => ({ ...current, page: { ...current.page, sidebarOpen: activeFolder ? current.page.sidebarOpen : true, composerCollapsed: false } }));
-          window.requestAnimationFrame(() => {
-            document.querySelector<HTMLInputElement | HTMLTextAreaElement>(activeFolder ? "#composer-prompt" : ".folder-form input")?.focus();
-          });
-        }}
-        positionedJobs={positionedJobs}
-        draggingJobId={cardDrag?.jobId ?? null}
-        onPointerDown={startCanvasDrag}
-        onPointerMove={moveCanvasDrag}
-        onPointerUp={stopCanvasDrag}
-        onPointerCancel={stopCanvasDrag}
-        onWheel={wheelCanvas}
-        onMoveJob={moveJob}
-        onPreviewJob={setPreviewJob}
-        onRetryJob={retryDrawing}
-        onEditRetryJob={setEditingRetryJob}
-        onDeleteJob={deleteJob}
-        onUploadLatestMedia={uploadLatestJobMedia}
-        onUseImage={setImageToUse}
-        onContinueImage={continueWithImage}
-        cardPreferences={preferences.card}
-      />
-
-      {preferences.page.showMetrics || ((preferences.page.showAssetLibrary || editingRetryJob) && activeFolder) ? (
-        <header className="floating-top" data-layout-obstacle="top-panel">
-          {preferences.page.showMetrics ? (
-            <div className="metrics">
-              <Metric label="运行" value={`${queue.running}/${queue.maxConcurrent}`} />
-              <Metric label="等待" value={String(queue.pending)} />
-              <Metric label="完成" value={String(completedJobs)} />
-              <Metric label="处理中" value={String(inFlightJobs)} />
-            </div>
-          ) : null}
-          {(preferences.page.showAssetLibrary || editingRetryJob) && activeFolder ? (
-            <UploadedImageLibrary
-              folderId={activeFolder.id}
-              folderName={activeFolder.name}
-              images={uploadedImages}
-              isLoading={isImageLibraryLoading}
-              onUseImage={useUploadedImage}
-              onDeleteImage={deleteUploadedImage}
-              referenceTargetActive={Boolean(editingRetryJob)}
-            />
-          ) : null}
-        </header>
-      ) : null}
-
-      <CanvasToolbar
-        onOpenAgent={activeFolder ? () => setAgentWindow({ folderId: activeFolder.id, image: null }) : undefined}
-        zoom={activeFolder?.canvasZoom ?? 1}
-        generatedImageCount={generatedImageStats.total}
-        darkMode={darkMode}
-        onZoomOut={() => zoomCanvas(-0.1)}
-        onZoomIn={() => zoomCanvas(0.1)}
-        onResetCanvas={resetCanvas}
-        hasLatestOutput={Boolean(latestOutputJob)}
-        onJumpToLatestOutput={jumpToLatestOutput}
-        onSortByTime={() => void sortJobs("time")}
-        onSortByName={() => void sortJobs("name")}
-        onOpenAnnouncement={() => setAnnouncementOpen(true)}
-        unreadAnnouncementsCount={unreadAnnouncementsCount}
-        onOpenApiSettings={() => setApiSettingsOpen(true)}
-        onOpenPersonalization={openPersonalization}
-        onOpenGuide={() => setOnboardingOpen(true)}
-        onToggleTheme={() => updatePreferences((current) => ({
-          ...current,
-          appearance: {
-            ...current.appearance,
-            theme: current.appearance.theme === "dark" ? "light" : "dark"
-          }
-        }), false)}
-        petEnabled={petEnabled}
-        onTogglePet={togglePet}
-        failedJobsCount={failedJobsCount}
-        onClearFailedJobs={() => setShowClearFailedConfirm(true)}
-        onApplyLayout={applyLayout}
-        searchQuery={searchQuery}
-        onSearchQueryChange={setSearchQuery}
-        jobs={jobs}
-        allJobs={allJobs}
-        folders={folders}
-        onSelectJob={handleSelectSearchJob}
-        allUploadedImages={allUploadedImages}
-        isAllImagesLoading={isAllImageLibraryLoading}
-        onUseImage={useUploadedImage}
-        onDeleteImage={deleteUploadedImage}
-        onUploadImage={uploadImage}
-        showAssetLibrary={true}
-      >
-        <FolderTransferControls
-          folder={activeFolder}
-          onImported={(folderId) => void handleFolderImported(folderId)}
+      <div className="canvas-workspace">
+        <WorkflowCanvas
+          activeFolder={activeFolder}
+          boardSize={boardSize}
+          isDragging={Boolean(canvasDrag || cardDrag)}
+          isCanvasDragging={Boolean(canvasDrag)}
+          isLoading={isLoading}
+          onStartCreating={() => {
+            if (agentOpen) {
+              (document.getElementById("canvas-agent-request") ?? document.getElementById("canvas-agent-heading"))?.focus();
+              return;
+            }
+            // 空工作区引导创建文件夹；有文件夹时展开面板并聚焦提示词。
+            updatePreferences((current) => ({ ...current, page: { ...current.page, sidebarOpen: activeFolder ? current.page.sidebarOpen : true, composerCollapsed: false } }));
+            window.requestAnimationFrame(() => {
+              document.querySelector<HTMLInputElement | HTMLTextAreaElement>(activeFolder ? "#composer-prompt" : ".folder-form input")?.focus();
+            });
+          }}
+          positionedJobs={positionedJobs}
+          draggingJobId={cardDrag?.jobId ?? null}
+          onPointerDown={startCanvasDrag}
+          onPointerMove={moveCanvasDrag}
+          onPointerUp={stopCanvasDrag}
+          onPointerCancel={stopCanvasDrag}
+          onWheel={wheelCanvas}
+          onMoveJob={moveJob}
+          onPreviewJob={setPreviewJob}
+          onRetryJob={retryDrawing}
+          onEditRetryJob={setEditingRetryJob}
+          onDeleteJob={deleteJob}
+          onUploadLatestMedia={uploadLatestJobMedia}
+          onUseImage={setImageToUse}
+          onContinueImage={continueWithImage}
+          agentSelection={agentOpen ? agentDock?.image : null}
+          cardPreferences={preferences.card}
         />
-      </CanvasToolbar>
 
-      {petEnabled ? <MugiPet /> : null}
+        {preferences.page.showMetrics || ((preferences.page.showAssetLibrary || editingRetryJob) && activeFolder) ? (
+          <header className="floating-top" data-layout-obstacle="top-panel">
+            {preferences.page.showMetrics ? (
+              <div className="metrics">
+                <Metric label="运行" value={`${queue.running}/${queue.maxConcurrent}`} />
+                <Metric label="等待" value={String(queue.pending)} />
+                <Metric label="完成" value={String(completedJobs)} />
+                <Metric label="处理中" value={String(inFlightJobs)} />
+              </div>
+            ) : null}
+            {(preferences.page.showAssetLibrary || editingRetryJob) && activeFolder ? (
+              <UploadedImageLibrary
+                folderId={activeFolder.id}
+                folderName={activeFolder.name}
+                images={uploadedImages}
+                isLoading={isImageLibraryLoading}
+                onUseImage={useUploadedImage}
+                onDeleteImage={deleteUploadedImage}
+                referenceTargetActive={Boolean(editingRetryJob)}
+              />
+            ) : null}
+          </header>
+        ) : null}
 
-      <button
-        type="button"
-        className={`dock-toggle left ${leftOpen ? "open" : ""}`}
-        onClick={toggleSidebar}
-        title={leftOpen ? "隐藏左侧面板" : "显示左侧面板"}
-      >
-        {leftOpen ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}
-      </button>
-
-      <LeftSidebar
-        isOpen={leftOpen}
-        folders={folders}
-        generatedImageStats={generatedImageStats}
-        activeFolderId={activeFolderId}
-        folderName={folderName}
-        onFolderNameChange={setFolderName}
-        onCreateFolder={createFolder}
-        onSelectFolder={selectActiveFolder}
-        onRenameFolder={renameFolder}
-        onDeleteFolder={deleteFolder}
-      />
-
-      {activeFolder ? (
-        <CreateJobPanel
-          imageDropRef={composerImageDropRef}
-          activeFolderId={activeFolderId}
-          apiProviderId={providerSettings.providerId}
-          customProvider={providerSettings.customProviders?.find((item) => item.config.id === providerSettings.activeCustomProviderId)}
-          variant="composer"
-          notice={notice}
-          isSubmitting={isSubmitting}
-          collapsed={preferences.page.composerCollapsed}
-          onCollapsedChange={(composerCollapsed) => updatePreferences((current) => ({
+        <CanvasToolbar
+          agentOpen={agentOpen}
+          onOpenAgent={activeFolder ? toggleAgentPanel : undefined}
+          zoom={activeFolder?.canvasZoom ?? 1}
+          generatedImageCount={generatedImageStats.total}
+          darkMode={darkMode}
+          onZoomOut={() => zoomCanvas(-0.1)}
+          onZoomIn={() => zoomCanvas(0.1)}
+          onResetCanvas={resetCanvas}
+          hasLatestOutput={Boolean(latestOutputJob)}
+          onJumpToLatestOutput={jumpToLatestOutput}
+          onSortByTime={() => void sortJobs("time")}
+          onSortByName={() => void sortJobs("name")}
+          onOpenAnnouncement={() => setAnnouncementOpen(true)}
+          unreadAnnouncementsCount={unreadAnnouncementsCount}
+          onOpenApiSettings={() => setApiSettingsOpen(true)}
+          onOpenPersonalization={openPersonalization}
+          onOpenGuide={() => setOnboardingOpen(true)}
+          onToggleTheme={() => updatePreferences((current) => ({
             ...current,
-            page: { ...current.page, composerCollapsed }
-          }))}
-          usedImage={editingRetryJob ? null : imageToUse}
-          onSubmit={submitJobs}
+            appearance: {
+              ...current.appearance,
+              theme: current.appearance.theme === "dark" ? "light" : "dark"
+            }
+          }), false)}
+          petEnabled={petEnabled}
+          onTogglePet={togglePet}
+          failedJobsCount={failedJobsCount}
+          onClearFailedJobs={() => setShowClearFailedConfirm(true)}
+          onApplyLayout={applyLayout}
+          searchQuery={searchQuery}
+          onSearchQueryChange={setSearchQuery}
+          jobs={jobs}
+          allJobs={allJobs}
+          folders={folders}
+          onSelectJob={handleSelectSearchJob}
+          allUploadedImages={allUploadedImages}
+          isAllImagesLoading={isAllImageLibraryLoading}
+          onUseImage={useUploadedImage}
+          onDeleteImage={deleteUploadedImage}
           onUploadImage={uploadImage}
-          onImageUsed={() => setImageToUse(null)}
-        />
-      ) : (
-        <div
-          className="bottom-composer-empty panel-empty"
-          data-tour="composer"
-          data-layout-obstacle="composer"
+          showAssetLibrary={true}
         >
-          <span className="connection-dot" />你的画布已准备好，创建文件夹即可开始。
-        </div>
-      )}
+          <FolderTransferControls
+            folder={activeFolder}
+            onImported={(folderId) => void handleFolderImported(folderId)}
+          />
+        </CanvasToolbar>
 
-      {activeFolder && agentWindow?.folderId === activeFolder.id ? (
+        {petEnabled ? <MugiPet /> : null}
+
+        <button
+          type="button"
+          className={`dock-toggle left ${leftOpen ? "open" : ""}`}
+          onClick={toggleSidebar}
+          title={leftOpen ? "隐藏左侧面板" : "显示左侧面板"}
+        >
+          {leftOpen ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}
+        </button>
+
+        <LeftSidebar
+          isOpen={leftOpen}
+          folders={folders}
+          generatedImageStats={generatedImageStats}
+          activeFolderId={activeFolderId}
+          folderName={folderName}
+          onFolderNameChange={setFolderName}
+          onCreateFolder={createFolder}
+          onSelectFolder={selectActiveFolder}
+          onRenameFolder={renameFolder}
+          onDeleteFolder={deleteFolder}
+        />
+
+        {activeFolder ? (
+          <CreateJobPanel
+            imageDropRef={composerImageDropRef}
+            activeFolderId={activeFolderId}
+            apiProviderId={providerSettings.providerId}
+            customProvider={providerSettings.customProviders?.find((item) => item.config.id === providerSettings.activeCustomProviderId)}
+            variant="composer"
+            notice={notice}
+            isSubmitting={isSubmitting}
+            collapsed={preferences.page.composerCollapsed}
+            onCollapsedChange={(composerCollapsed) => updatePreferences((current) => ({
+              ...current,
+              page: { ...current.page, composerCollapsed }
+            }))}
+            usedImage={editingRetryJob ? null : imageToUse}
+            onSubmit={submitJobs}
+            onUploadImage={uploadImage}
+            onImageUsed={() => setImageToUse(null)}
+          />
+        ) : (
+          <div
+            className="bottom-composer-empty panel-empty"
+            data-tour="composer"
+            data-layout-obstacle="composer"
+          >
+            <span className="connection-dot" />你的画布已准备好，创建文件夹即可开始。
+          </div>
+        )}
+      </div>
+
+      {activeFolder && agentDock?.folderId === activeFolder.id ? (
         <Suspense fallback={null}>
-          <CanvasAgentDialog key={activeFolder.id} folder={activeFolder} jobs={jobs} initialImage={agentWindow.image}
-            hasDeepSeek={providerSettings.savedApiKeyProviderIds.includes("deepseek")} onClose={() => setAgentWindow(null)} />
+          <CanvasAgentPanel
+            key={activeFolder.id}
+            folder={activeFolder}
+            jobs={jobs}
+            open={agentOpen}
+            hasDeepSeek={providerSettings.savedApiKeyProviderIds.includes("deepseek")}
+            selection={agentDock.image}
+            onSelectImage={selectAgentImage}
+            onLocateJob={handleSelectSearchJob}
+            onCollapse={collapseAgentPanel}
+          />
         </Suspense>
       ) : null}
 

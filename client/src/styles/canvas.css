@@ -877,6 +877,7 @@
   cursor: pointer;
 }
 .job-continue-image:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.job-continue-image[aria-current="true"] { border-color: var(--green); background: var(--green-dark); color: var(--panel-strong); }
 
 .job-version-toggle {
   position: absolute;

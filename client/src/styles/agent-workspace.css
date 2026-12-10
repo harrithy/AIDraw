@@ -1,0 +1,35 @@
+/* 给助手预留真实空间，画布的缩放、拖拽和任务定位仍按自己的视口计算。 */
+.canvas-workspace {
+  --canvas-viewport-width: calc(100vw - var(--agent-dock-width, 0px));
+  position: absolute;
+  inset: 0 var(--agent-dock-width, 0px) var(--agent-dock-height, 0px) 0;
+}
+
+.app-shell .floating-toolbar button.canvas-agent-toggle[aria-expanded="true"] {
+  background: var(--subtle-strong);
+  color: var(--green-dark) !important;
+}
+
+@media (min-width: 1081px) {
+  .app-shell.canvas-agent-open { --agent-dock-width: clamp(340px, 28vw, 418px); }
+  .app-shell.canvas-agent-open .floating-toolbar { flex-wrap: wrap; }
+  .app-shell.canvas-agent-open .floating-top { top: 82px; }
+}
+
+@media (min-width: 1081px) and (max-width: 1320px) {
+  .app-shell.canvas-agent-open .toolbar-settings:not(.canvas-agent-toggle) span,
+  .app-shell.canvas-agent-open .toolbar-organize summary > span { display: none; }
+  .app-shell.canvas-agent-open .search-group:not(.expanded) { width: 34px; }
+}
+
+@media (max-width: 1080px) {
+  .app-shell.canvas-agent-open { --agent-dock-height: min(56dvh, 510px); }
+  .app-shell.canvas-agent-open .canvas-workspace .composer-panel { display: none; }
+  .app-shell.canvas-agent-open .canvas-workspace .empty-canvas { top: calc(50% + 42px); }
+  .canvas-agent-open .empty-art,
+  .canvas-agent-open .empty-capabilities { display: none; }
+}
+
+@media (max-width: 420px) {
+  .app-shell.canvas-agent-open .floating-toolbar .toolbar-image-count { display: none; }
+}

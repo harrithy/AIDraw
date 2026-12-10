@@ -82,7 +82,7 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
 .app-shell .floating-toolbar {
   top: 20px;
   gap: 9px;
-  max-width: calc(100vw - var(--ui-sidebar-width, 292px) - 50px);
+  max-width: calc(var(--canvas-viewport-width, 100vw) - var(--ui-sidebar-width, 292px) - 50px);
   padding: 6px;
   border-radius: 11px;
   border: 1px solid var(--line);
@@ -90,7 +90,7 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
   overflow: visible;
 }
 /* 侧栏收起时，为展开按钮留出独立的点击空间。 */
-.app-shell.sidebar-closed .floating-toolbar { max-width: calc(100vw - 88px); }
+.app-shell.sidebar-closed .floating-toolbar { max-width: calc(var(--canvas-viewport-width, 100vw) - 88px); }
 .app-shell.sidebar-closed.ui-toolbar-top-left .floating-toolbar { left: 64px; }
 .tool-group { gap: 3px; }
 .tool-group + .tool-group, .toolbar-zoom { border-right: 1px solid var(--line); padding-right: 7px; }
@@ -138,8 +138,8 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
 
 /* 点阵背景与纸张插画提供方向感，让作品拥有最大的视觉权重。 */
 .canvas-stage { background-image: radial-gradient(var(--grid) 0.8px, transparent 0.8px); background-size: 24px 24px; }
-.empty-canvas { left: calc((100% + var(--ui-sidebar-width, 292px)) / 2); top: 46%; width: min(500px, calc(100vw - var(--ui-sidebar-width, 292px) - 48px)); min-height: 0; gap: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--ink); }
-.sidebar-closed .empty-canvas { left: 50%; width: min(500px, calc(100vw - 40px)); }
+.empty-canvas { left: calc((100% + var(--ui-sidebar-width, 292px)) / 2); top: 46%; width: min(500px, calc(100% - var(--ui-sidebar-width, 292px) - 48px)); min-height: 0; gap: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--ink); }
+.sidebar-closed .empty-canvas { left: 50%; width: min(500px, calc(100% - 40px)); }
 .empty-art { position: relative; width: 135px; height: 115px; margin-bottom: 24px; }
 .empty-art-back { position: absolute; top: 2px; left: 35px; width: 83px; height: 97px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--subtle); transform: rotate(13deg); }
 .empty-art-front { position: absolute; top: 14px; left: 15px; width: 91px; height: 91px; overflow: hidden; border: 5px solid var(--panel-strong); outline: 1px solid var(--line); border-radius: 9px; background: #dfe9d8; transform: rotate(-9deg); box-shadow: 0 7px 14px rgb(25 48 23 / 7%); }
@@ -265,9 +265,9 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
 .anime-primary-cta { box-shadow: none; border-radius: 8px; }
 
 @media (min-width: 721px) {
-  .app-shell.ui-composer-bottom-center .composer-panel { left: calc((100vw + var(--ui-sidebar-width, 292px)) / 2); width: min(var(--ui-composer-width, 760px), calc(100vw - var(--ui-sidebar-width, 292px) - 56px)); }
-  .app-shell.sidebar-closed.ui-composer-bottom-center .composer-panel { left: 50%; width: min(var(--ui-composer-width, 760px), calc(100vw - 48px)); }
-  .app-shell.ui-composer-bottom-center .bottom-composer-empty { left: calc((100vw + var(--ui-sidebar-width, 292px)) / 2); }
+  .app-shell.ui-composer-bottom-center .composer-panel { left: calc((100% + var(--ui-sidebar-width, 292px)) / 2); width: min(var(--ui-composer-width, 760px), calc(100% - var(--ui-sidebar-width, 292px) - 56px)); }
+  .app-shell.sidebar-closed.ui-composer-bottom-center .composer-panel { left: 50%; width: min(var(--ui-composer-width, 760px), calc(100% - 48px)); }
+  .app-shell.ui-composer-bottom-center .bottom-composer-empty { left: calc((100% + var(--ui-sidebar-width, 292px)) / 2); }
   .app-shell.sidebar-closed.ui-composer-bottom-center .bottom-composer-empty { left: 50%; }
 }
 
@@ -276,8 +276,8 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
   .app-shell[class] .floating-top, .app-shell.ui-toolbar-top-center .floating-top, .app-shell.ui-toolbar-top-right .floating-top { top: 84px; }
 }
 @media (max-width: 1120px) {
-  .app-shell .floating-toolbar { top: 16px; right: auto; max-width: calc(100vw - var(--ui-sidebar-width, 292px) - 38px); }
-  .app-shell.sidebar-closed .floating-toolbar { max-width: calc(100vw - 82px); }
+  .app-shell .floating-toolbar { top: 16px; right: auto; max-width: calc(var(--canvas-viewport-width, 100vw) - var(--ui-sidebar-width, 292px) - 38px); }
+  .app-shell.sidebar-closed .floating-toolbar { max-width: calc(var(--canvas-viewport-width, 100vw) - 82px); }
   .app-shell.sidebar-closed.ui-toolbar-top-left .floating-toolbar { left: 64px; }
   .app-shell[class] .floating-top { top: 78px; right: 20px; }
   .metric { padding-inline: 9px; }
